@@ -1,0 +1,854 @@
+// Stockwell data model.
+// Conventions:
+//  - Every tenant-owned table carries businessId. Parent->child relations use composite
+//    foreign keys (id, businessId) so the database itself rejects cross-tenant links.
+//  - Money is Decimal(14,2); rates are Decimal(5,2); timestamps are timestamptz(3).
+//  - Stock changes are append-only StockMovement rows; StockLevel is the cached balance.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── Enums ─────────────────────────
+
+enum BusinessType {
+  RETAIL
+  FOOD_HOSPITALITY
+  WHOLESALE
+  SERVICES
+  MARKETPLACE
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MANAGER
+  CASHIER
+  FINANCE
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum VerificationPurpose {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+}
+
+enum StockMovementType {
+  OPENING
+  PURCHASE
+  SALE
+  RETURN
+  ADJUSTMENT
+  DAMAGE
+  TRANSFER_IN
+  TRANSFER_OUT
+}
+
+enum TransferStatus {
+  DRAFT
+  IN_TRANSIT
+  COMPLETED
+  CANCELLED
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  SENT
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum OrderStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum PaymentStatusOnOrder {
+  UNPAID
+  PARTIAL
+  PAID
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  CARD
+  OTHER
+}
+
+enum PaymentStatus {
+  PENDING
+  SETTLED
+  FAILED
+  REFUNDED
+}
+
+enum PayoutStatus {
+  PENDING
+  SETTLED
+  FAILED
+}
+
+enum DiscountType {
+  NONE
+  PERCENT
+  FIXED
+}
+
+enum OnboardingTaskKey {
+  BUSINESS_PROFILE
+  BRANCH_AND_STAFF
+  INITIAL_INVENTORY
+  BANK_ACCOUNT
+  KYC_VERIFICATION
+  TEST_PAYMENT
+}
+
+// ───────────────────────── Identity & access ─────────────────────────
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  passwordHash    String
+  firstName       String
+  lastName        String
+  phone           String?
+  emailVerifiedAt DateTime? @db.Timestamptz(3)
+  lastLoginAt     DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+
+  sessions          Session[]
+  verificationCodes VerificationCode[]
+  memberships       Membership[]
+  invitationsSent   Invitation[]       @relation("InvitedBy")
+
+  @@map("users")
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  expiresAt  DateTime @db.Timestamptz(3)
+  userAgent  String?
+  ipAddress  String?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  lastUsedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model VerificationCode {
+  id         String              @id @default(cuid())
+  userId     String
+  purpose    VerificationPurpose
+  codeHash   String
+  attempts   Int                 @default(0)
+  expiresAt  DateTime            @db.Timestamptz(3)
+  consumedAt DateTime?           @db.Timestamptz(3)
+  createdAt  DateTime            @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("verification_codes")
+}
+
+model Business {
+  id                 String       @id @default(cuid())
+  name               String
+  slug               String       @unique
+  registrationNumber String?
+  businessType       BusinessType
+  country            String       @default("NG") @db.VarChar(2)
+  currency           String       @default("NGN") @db.VarChar(3)
+  timezone           String       @default("Africa/Lagos")
+  // Tax settings (configurable per business; Nigerian VAT is the seed default, not a hardcoded rule).
+  taxName            String       @default("VAT")
+  taxRate            Decimal      @default(7.5) @db.Decimal(5, 2)
+  taxInclusive       Boolean      @default(false)
+  // White-label branding so the same product can be re-skinned per organisation/marketplace.
+  brandName          String?
+  logoUrl            String?
+  receiptFooter      String?
+  onboardingDoneAt   DateTime?    @db.Timestamptz(3)
+  createdAt          DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime     @updatedAt @db.Timestamptz(3)
+
+  memberships        Membership[]
+  invitations        Invitation[]
+  branches           Branch[]
+  categories         Category[]
+  suppliers          Supplier[]
+  customers          Customer[]
+  products           Product[]
+  variants           ProductVariant[]
+  stockLevels        StockLevel[]
+  stockMovements     StockMovement[]
+  stockTransfers     StockTransfer[]
+  purchaseOrders     PurchaseOrder[]
+  orders             Order[]
+  orderItems         OrderItem[]
+  payments           Payment[]
+  refunds            Refund[]
+  expenses           Expense[]
+  bankAccounts       BankAccount[]
+  payouts            Payout[]
+  onboardingTasks    OnboardingTask[]
+  sequences          DocumentSequence[]
+  auditLogs          AuditLog[]
+  notifications      Notification[]
+  outboxEmails       OutboxEmail[]
+
+  @@map("businesses")
+}
+
+model Membership {
+  id         String           @id @default(cuid())
+  userId     String
+  businessId String
+  role       Role
+  status     MembershipStatus @default(ACTIVE)
+  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime         @updatedAt @db.Timestamptz(3)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  // Empty set means "all branches". A non-empty set restricts the member to those branches.
+  branches MembershipBranch[]
+
+  @@unique([userId, businessId])
+  @@unique([id, businessId])
+  @@index([businessId, role])
+  @@map("memberships")
+}
+
+model MembershipBranch {
+  membershipId String
+  branchId     String
+  businessId   String
+
+  membership Membership @relation(fields: [membershipId, businessId], references: [id, businessId], onDelete: Cascade)
+  branch     Branch     @relation(fields: [branchId, businessId], references: [id, businessId], onDelete: Cascade)
+
+  @@id([membershipId, branchId])
+  @@index([branchId])
+  @@map("membership_branches")
+}
+
+model Invitation {
+  id          String           @id @default(cuid())
+  businessId  String
+  email       String
+  role        Role
+  branchId    String?
+  tokenHash   String           @unique
+  status      InvitationStatus @default(PENDING)
+  invitedById String
+  expiresAt   DateTime         @db.Timestamptz(3)
+  acceptedAt  DateTime?        @db.Timestamptz(3)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+
+  business  Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  invitedBy User     @relation("InvitedBy", fields: [invitedById], references: [id])
+
+  @@index([businessId, status])
+  @@index([email])
+  @@map("invitations")
+}
+
+// ───────────────────────── Locations ─────────────────────────
+
+model Branch {
+  id             String   @id @default(cuid())
+  businessId     String
+  name           String
+  code           String
+  city           String?
+  state          String?
+  address        String?
+  phone          String?
+  isHeadquarters Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+
+  business         Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  memberBranches   MembershipBranch[]
+  stockLevels      StockLevel[]
+  stockMovements   StockMovement[]
+  transfersFrom    StockTransfer[]    @relation("TransferFrom")
+  transfersTo      StockTransfer[]    @relation("TransferTo")
+  purchaseOrders   PurchaseOrder[]
+  orders           Order[]
+  expenses         Expense[]
+
+  @@unique([id, businessId])
+  @@unique([businessId, code])
+  @@index([businessId, isActive])
+  @@map("branches")
+}
+
+// ───────────────────────── Catalogue ─────────────────────────
+
+model Category {
+  id         String   @id @default(cuid())
+  businessId String
+  name       String
+  slug       String
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+
+  business Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  products Product[]
+
+  @@unique([id, businessId])
+  @@unique([businessId, slug])
+  @@map("categories")
+}
+
+model Supplier {
+  id          String   @id @default(cuid())
+  businessId  String
+  name        String
+  contactName String?
+  email       String?
+  phone       String?
+  address     String?
+  notes       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  business       Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  products       Product[]
+  purchaseOrders PurchaseOrder[]
+  expenses       Expense[]
+
+  @@unique([id, businessId])
+  @@index([businessId, name])
+  @@map("suppliers")
+}
+
+model Customer {
+  id         String   @id @default(cuid())
+  businessId String
+  name       String
+  email      String?
+  phone      String?
+  city       String?
+  notes      String?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  orders   Order[]
+
+  @@unique([id, businessId])
+  @@index([businessId, name])
+  @@index([businessId, phone])
+  @@map("customers")
+}
+
+model Product {
+  id          String    @id @default(cuid())
+  businessId  String
+  name        String
+  description String?
+  imageUrl    String?
+  categoryId  String?
+  supplierId  String?
+  taxable     Boolean   @default(true)
+  trackStock  Boolean   @default(true)
+  isActive    Boolean   @default(true)
+  archivedAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+
+  business Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  category Category?        @relation(fields: [categoryId, businessId], references: [id, businessId])
+  supplier Supplier?        @relation(fields: [supplierId, businessId], references: [id, businessId])
+  variants ProductVariant[]
+
+  @@unique([id, businessId])
+  @@index([businessId, isActive])
+  @@index([businessId, categoryId])
+  @@index([businessId, name])
+  @@map("products")
+}
+
+// Every product has at least one variant (the default). SKU, barcode, prices and stock live here.
+model ProductVariant {
+  id           String   @id @default(cuid())
+  businessId   String
+  productId    String
+  name         String   @default("Default")
+  sku          String
+  barcode      String?
+  costPrice    Decimal  @db.Decimal(14, 2)
+  sellingPrice Decimal  @db.Decimal(14, 2)
+  minStock     Int      @default(0)
+  attributes   Json?
+  isDefault    Boolean  @default(false)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  business       Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  product        Product             @relation(fields: [productId, businessId], references: [id, businessId], onDelete: Cascade)
+  stockLevels    StockLevel[]
+  stockMovements StockMovement[]
+  transferItems  StockTransferItem[]
+  poItems        PurchaseOrderItem[]
+  orderItems     OrderItem[]
+
+  @@unique([id, businessId])
+  @@unique([businessId, sku])
+  @@unique([businessId, barcode])
+  @@index([productId])
+  @@map("product_variants")
+}
+
+// ───────────────────────── Stock ─────────────────────────
+
+model StockLevel {
+  id         String   @id @default(cuid())
+  businessId String
+  branchId   String
+  variantId  String
+  quantity   Int      @default(0)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branch   Branch         @relation(fields: [branchId, businessId], references: [id, businessId], onDelete: Cascade)
+  variant  ProductVariant @relation(fields: [variantId, businessId], references: [id, businessId], onDelete: Cascade)
+
+  @@unique([branchId, variantId])
+  @@index([businessId, variantId])
+  @@index([businessId, quantity])
+  @@map("stock_levels")
+}
+
+model StockMovement {
+  id            String            @id @default(cuid())
+  businessId    String
+  branchId      String
+  variantId     String
+  type          StockMovementType
+  quantityDelta Int
+  quantityAfter Int
+  unitCost      Decimal?          @db.Decimal(14, 2)
+  reason        String?
+  // Soft pointer to the document that caused the movement (order, transfer, purchase order, adjustment).
+  referenceType String?
+  referenceId   String?
+  createdById   String?
+  createdAt     DateTime          @default(now()) @db.Timestamptz(3)
+
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branch   Branch         @relation(fields: [branchId, businessId], references: [id, businessId])
+  variant  ProductVariant @relation(fields: [variantId, businessId], references: [id, businessId])
+
+  @@index([businessId, createdAt])
+  @@index([businessId, variantId, createdAt])
+  @@index([businessId, branchId, createdAt])
+  @@index([referenceType, referenceId])
+  @@map("stock_movements")
+}
+
+model StockTransfer {
+  id           String         @id @default(cuid())
+  businessId   String
+  reference    String
+  fromBranchId String
+  toBranchId   String
+  status       TransferStatus @default(DRAFT)
+  note         String?
+  createdById  String
+  createdAt    DateTime       @default(now()) @db.Timestamptz(3)
+  completedAt  DateTime?      @db.Timestamptz(3)
+
+  business   Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  fromBranch Branch              @relation("TransferFrom", fields: [fromBranchId, businessId], references: [id, businessId])
+  toBranch   Branch              @relation("TransferTo", fields: [toBranchId, businessId], references: [id, businessId])
+  items      StockTransferItem[]
+
+  @@unique([id, businessId])
+  @@unique([businessId, reference])
+  @@index([businessId, status])
+  @@map("stock_transfers")
+}
+
+model StockTransferItem {
+  id         String @id @default(cuid())
+  transferId String
+  businessId String
+  variantId  String
+  quantity   Int
+
+  transfer StockTransfer  @relation(fields: [transferId, businessId], references: [id, businessId], onDelete: Cascade)
+  variant  ProductVariant @relation(fields: [variantId, businessId], references: [id, businessId])
+
+  @@index([transferId])
+  @@map("stock_transfer_items")
+}
+
+model PurchaseOrder {
+  id          String              @id @default(cuid())
+  businessId  String
+  reference   String
+  branchId    String
+  supplierId  String
+  status      PurchaseOrderStatus @default(DRAFT)
+  expectedOn  DateTime?           @db.Date
+  note        String?
+  createdById String
+  approvedById String?
+  createdAt   DateTime            @default(now()) @db.Timestamptz(3)
+  receivedAt  DateTime?           @db.Timestamptz(3)
+
+  business Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branch   Branch              @relation(fields: [branchId, businessId], references: [id, businessId])
+  supplier Supplier            @relation(fields: [supplierId, businessId], references: [id, businessId])
+  items    PurchaseOrderItem[]
+
+  @@unique([id, businessId])
+  @@unique([businessId, reference])
+  @@index([businessId, status])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id              String  @id @default(cuid())
+  purchaseOrderId String
+  businessId      String
+  variantId       String
+  quantity        Int
+  receivedQty     Int     @default(0)
+  unitCost        Decimal @db.Decimal(14, 2)
+
+  purchaseOrder PurchaseOrder   @relation(fields: [purchaseOrderId, businessId], references: [id, businessId], onDelete: Cascade)
+  variant       ProductVariant  @relation(fields: [variantId, businessId], references: [id, businessId])
+
+  @@index([purchaseOrderId])
+  @@map("purchase_order_items")
+}
+
+// ───────────────────────── Sales ─────────────────────────
+
+// An order is created at the counter. It is PENDING until paid, then COMPLETED.
+model Order {
+  id             String               @id @default(cuid())
+  businessId     String
+  branchId       String
+  receiptNumber  String
+  customerId     String?
+  cashierId      String
+  status         OrderStatus          @default(PENDING)
+  paymentStatus  PaymentStatusOnOrder @default(UNPAID)
+  subtotal       Decimal              @db.Decimal(14, 2)
+  discountType   DiscountType         @default(NONE)
+  discountValue  Decimal              @default(0) @db.Decimal(14, 2)
+  discountAmount Decimal              @default(0) @db.Decimal(14, 2)
+  // Tax rate is snapshotted at the time of sale so later settings changes never rewrite history.
+  taxRate        Decimal              @db.Decimal(5, 2)
+  taxAmount      Decimal              @db.Decimal(14, 2)
+  total          Decimal              @db.Decimal(14, 2)
+  amountPaid     Decimal              @default(0) @db.Decimal(14, 2)
+  changeDue      Decimal              @default(0) @db.Decimal(14, 2)
+  note           String?
+  createdAt      DateTime             @default(now()) @db.Timestamptz(3)
+  completedAt    DateTime?            @db.Timestamptz(3)
+
+  business Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branch   Branch      @relation(fields: [branchId, businessId], references: [id, businessId])
+  customer Customer?   @relation(fields: [customerId, businessId], references: [id, businessId])
+  items    OrderItem[]
+  payments Payment[]
+  refunds  Refund[]
+
+  @@unique([id, businessId])
+  @@unique([businessId, receiptNumber])
+  @@index([businessId, createdAt])
+  @@index([businessId, status])
+  @@index([businessId, branchId, createdAt])
+  @@index([businessId, customerId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String  @id @default(cuid())
+  orderId        String
+  businessId     String
+  variantId      String
+  // Snapshots: the receipt must still read correctly after the product is renamed or repriced.
+  productName    String
+  variantName    String
+  sku            String
+  quantity       Int
+  unitPrice      Decimal @db.Decimal(14, 2)
+  unitCost       Decimal @db.Decimal(14, 2)
+  discountAmount Decimal @default(0) @db.Decimal(14, 2)
+  taxAmount      Decimal @default(0) @db.Decimal(14, 2)
+  lineTotal      Decimal @db.Decimal(14, 2)
+
+  business    Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  order       Order          @relation(fields: [orderId, businessId], references: [id, businessId], onDelete: Cascade)
+  variant     ProductVariant @relation(fields: [variantId, businessId], references: [id, businessId])
+  refundItems RefundItem[]
+
+  @@unique([id, businessId])
+  @@index([orderId])
+  @@index([businessId, variantId])
+  @@map("order_items")
+}
+
+// One order can have several payments (split payments).
+model Payment {
+  id          String        @id @default(cuid())
+  businessId  String
+  orderId     String
+  reference   String
+  method      PaymentMethod
+  amount      Decimal       @db.Decimal(14, 2)
+  status      PaymentStatus @default(PENDING)
+  // Provider key identifies the adapter that handled it. "simulated" means no money moved.
+  provider    String        @default("simulated")
+  providerRef String?
+  isSimulated Boolean       @default(true)
+  cardLast4   String?       @db.VarChar(4)
+  cardBrand   String?
+  paidAt      DateTime?     @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  order    Order    @relation(fields: [orderId, businessId], references: [id, businessId], onDelete: Cascade)
+
+  @@unique([businessId, reference])
+  @@index([businessId, createdAt])
+  @@index([businessId, status])
+  @@index([orderId])
+  @@map("payments")
+}
+
+model Refund {
+  id          String   @id @default(cuid())
+  businessId  String
+  orderId     String
+  reference   String
+  amount      Decimal  @db.Decimal(14, 2)
+  reason      String?
+  createdById String
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  business Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  order    Order        @relation(fields: [orderId, businessId], references: [id, businessId])
+  items    RefundItem[]
+
+  @@unique([businessId, reference])
+  @@index([orderId])
+  @@map("refunds")
+}
+
+model RefundItem {
+  id          String  @id @default(cuid())
+  refundId    String
+  businessId  String
+  orderItemId String
+  quantity    Int
+  restock     Boolean @default(true)
+
+  refund    Refund    @relation(fields: [refundId], references: [id], onDelete: Cascade)
+  orderItem OrderItem @relation(fields: [orderItemId, businessId], references: [id, businessId])
+
+  @@index([refundId])
+  @@map("refund_items")
+}
+
+// ───────────────────────── Money out & settlement ─────────────────────────
+
+model Expense {
+  id            String         @id @default(cuid())
+  businessId    String
+  branchId      String?
+  supplierId    String?
+  category      String
+  description   String
+  amount        Decimal        @db.Decimal(14, 2)
+  paymentMethod PaymentMethod?
+  incurredOn    DateTime       @db.Date
+  createdById   String
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+
+  business Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branch   Branch?   @relation(fields: [branchId, businessId], references: [id, businessId])
+  supplier Supplier? @relation(fields: [supplierId, businessId], references: [id, businessId])
+
+  @@index([businessId, incurredOn])
+  @@index([businessId, category])
+  @@map("expenses")
+}
+
+// Only the last four digits are stored. The full number belongs with the payment provider
+// (referenced by providerRecipient) once a real integration exists.
+model BankAccount {
+  id                String   @id @default(cuid())
+  businessId        String
+  bankName          String
+  accountName       String
+  accountLast4      String   @db.VarChar(4)
+  providerRecipient String?
+  isDefault         Boolean  @default(false)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  payouts  Payout[]
+
+  @@unique([id, businessId])
+  @@index([businessId])
+  @@map("bank_accounts")
+}
+
+model Payout {
+  id            String       @id @default(cuid())
+  businessId    String
+  bankAccountId String
+  reference     String
+  amount        Decimal      @db.Decimal(14, 2)
+  status        PayoutStatus @default(PENDING)
+  isSimulated   Boolean      @default(true)
+  requestedById String
+  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
+  settledAt     DateTime?    @db.Timestamptz(3)
+
+  business    Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  bankAccount BankAccount @relation(fields: [bankAccountId, businessId], references: [id, businessId])
+
+  @@unique([businessId, reference])
+  @@index([businessId, createdAt])
+  @@map("payouts")
+}
+
+// ───────────────────────── Platform ─────────────────────────
+
+model OnboardingTask {
+  id          String            @id @default(cuid())
+  businessId  String
+  key         OnboardingTaskKey
+  completedAt DateTime?         @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, key])
+  @@map("onboarding_tasks")
+}
+
+// Atomic per-business counters for receipt numbers, transaction references, PO numbers, etc.
+model DocumentSequence {
+  id         String @id @default(cuid())
+  businessId String
+  key        String
+  value      Int    @default(0)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, key])
+  @@map("document_sequences")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  businessId String?
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  business Business? @relation(fields: [businessId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, createdAt])
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@map("audit_logs")
+}
+
+model Notification {
+  id         String    @id @default(cuid())
+  businessId String
+  userId     String?
+  type       String
+  title      String
+  body       String?
+  readAt     DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, userId, readAt])
+  @@map("notifications")
+}
+
+// Development-only mail sink used by the simulated EmailProvider. Nothing is actually sent.
+model OutboxEmail {
+  id         String   @id @default(cuid())
+  businessId String?
+  toEmail    String
+  subject    String
+  body       String
+  kind       String
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  business Business? @relation(fields: [businessId], references: [id], onDelete: SetNull)
+
+  @@index([toEmail, createdAt])
+  @@map("outbox_emails")
+}
+
+// Demo / contact requests from the public marketing site. Rows are written by the
+// "Talk with our team" form; nothing is emailed (see README, "Simulated services").
+model ContactRequest {
+  id           String    @id @default(cuid())
+  fullName     String
+  email        String
+  businessInfo String
+  message      String?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  handledAt    DateTime? @db.Timestamptz(3)
+
+  @@index([email, createdAt])
+  @@index([ipAddress, createdAt])
+  @@index([createdAt])
+  @@map("contact_requests")
+}

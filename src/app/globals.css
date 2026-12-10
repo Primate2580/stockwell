@@ -1,0 +1,121 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * Design tokens. Neutrals are Tailwind "slate", sampled from the supplied designs.
+ * The brand accent lives in plain CSS variables so a business can re-skin it at runtime
+ * (white-label) by overriding --brand-* on a wrapper element.
+ */
+:root {
+  --background: #ffffff;
+  --surface: #f8fafc;            /* table headers, summary panels */
+  --card: #ffffff;
+  --foreground: #0f172a;         /* headings, primary text */
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --subtle: #64748b;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+
+  --brand-50: #f3fdfc;           /* selected card */
+  --brand-100: #e3fbf7;          /* active nav, soft chips */
+  --brand-200: #a7f3e9;
+  --brand-500: #0f8a7e;
+  --brand-600: #00685f;          /* primary */
+  --brand-700: #005750;
+  --brand-800: #004540;
+
+  --success-bg: #d1fae5;  --success-fg: #065f46;
+  --warning-bg: #fef3c7;  --warning-fg: #b45309;
+  --danger-bg: #fee2e2;   --danger-fg: #b91c1c;
+  --banner-bg: #fdf3c6;   --banner-fg: #78350f;
+  --mint: #d0f9f2;        --mint-fg: #003732;   /* marketing chips, icon tiles, avatars */
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--brand-600);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle: var(--subtle);
+
+  --color-brand: var(--brand-600);
+  --color-brand-foreground: #ffffff;
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+
+  --color-success: var(--success-fg);
+  --color-success-bg: var(--success-bg);
+  --color-success-fg: var(--success-fg);
+  --color-warning: var(--warning-fg);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-fg: var(--warning-fg);
+  --color-danger: var(--danger-fg);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-fg: var(--danger-fg);
+  --color-banner-bg: var(--banner-bg);
+  --color-banner-fg: var(--banner-fg);
+  --color-mint: var(--mint);
+  --color-mint-fg: var(--mint-fg);
+}
+
+@theme {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-pill: 9999px;
+
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-pop: 0 8px 24px -4px rgb(15 23 42 / 0.12), 0 2px 6px -2px rgb(15 23 42 / 0.06);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+    scroll-padding-top: 80px; /* sticky marketing nav */
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-size: 13px;
+    line-height: 1.5;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-display;
+    letter-spacing: -0.02em;
+  }
+
+  /* Tailwind 4 resets buttons to the default cursor; keep the pointer. */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Tabular figures keep money columns aligned. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
