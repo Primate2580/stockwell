@@ -5,7 +5,7 @@ import { Label } from "./label";
 /** Label + control + hint/error. Works with react-hook-form's register() or Controller. */
 export function Field({
   label, htmlFor, error, hint, children, className, labelAside,
-}: { label?: string; htmlFor?: string; error?: string; hint?: string; children: React.ReactNode; className?: string; labelAside?: React.ReactNode }) {
+}: { label?: string; htmlFor?: string; error?: string; hint?: React.ReactNode; children: React.ReactNode; className?: string; labelAside?: React.ReactNode }) {
   return (
     <div className={cn("space-y-1.5", className)}>
       {label ? (

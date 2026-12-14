@@ -1,7 +1,9 @@
-import { AuthPlaceholder } from "@/components/marketing/auth-placeholder";
+import { redirectIfSignedIn } from "@/server/auth/context";
+import { SignUpForm } from "@/components/auth/sign-up-form";
 
-export const metadata = { title: "Create your account" };
+export const metadata = { title: "Create account" };
 
-export default function Page() {
-  return <AuthPlaceholder title="Account creation opens soon" body="We are finishing the sign-up flow. In the meantime, book a walkthrough and we will set up your workspace with you." />;
+export default async function Page() {
+  await redirectIfSignedIn();
+  return <SignUpForm />;
 }

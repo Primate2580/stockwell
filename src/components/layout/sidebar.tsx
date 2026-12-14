@@ -1,4 +1,5 @@
 "use client";
+import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PanelLeft } from "lucide-react";
@@ -21,6 +22,8 @@ export type SidebarProps = {
   badges?: Record<string, NavBadge>;
   /** Limit the menu to these keys. Pass the result of server-side permission checks. */
   visibleKeys?: string[];
+  /** Optional control shown at the right of the footer, e.g. a sign-out button. */
+  footerAction?: React.ReactNode;
 };
 
 function NavLink({ item, href, active, collapsed, badge }: { item: NavItem; href: string; active: boolean; collapsed: boolean; badge?: NavBadge }) {
@@ -56,7 +59,7 @@ function NavLink({ item, href, active, collapsed, badge }: { item: NavItem; href
   );
 }
 
-export function Sidebar({ basePath, brandName, business, collapsed, onToggle, badges = {}, visibleKeys }: SidebarProps) {
+export function Sidebar({ basePath, brandName, business, collapsed, onToggle, badges = {}, visibleKeys, footerAction }: SidebarProps) {
   const pathname = usePathname();
   const allowed = (i: NavItem) => !visibleKeys || visibleKeys.includes(i.key);
   const renderItems = (items: NavItem[]) =>
@@ -100,6 +103,7 @@ export function Sidebar({ basePath, brandName, business, collapsed, onToggle, ba
             <p className="truncate text-[11px] text-muted-foreground">{business.subtitle}</p>
           </div>
         )}
+        {collapsed ? null : footerAction ? <div className="ml-auto shrink-0">{footerAction}</div> : null}
       </div>
     </aside>
   );

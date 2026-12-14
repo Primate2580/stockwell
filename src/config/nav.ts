@@ -2,6 +2,7 @@ import {
   Archive, Bell, Building2, Banknote, BarChart3, CircleHelp, ClipboardList, Contact, LayoutDashboard,
   ReceiptText, Settings, Shapes, ShoppingBag, Truck, Users, Wallet, type LucideIcon,
 } from "lucide-react";
+import type { Permission } from "@/server/auth/permissions";
 
 export type NavItem = {
   key: string;
@@ -10,7 +11,7 @@ export type NavItem = {
   segment: string;
   icon: LucideIcon;
   /** Permission needed to see the item (enforced server-side on the page too). */
-  permission?: string;
+  permission?: Permission;
 };
 
 /** Main navigation, in the order shown in the design. */
