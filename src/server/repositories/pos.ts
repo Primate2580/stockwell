@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { Prisma } from "@/generated/prisma/client";
 import type { OrderStatus } from "@/generated/prisma/enums";
-import { escapeLike, PAGE_SIZE } from "@/lib/inventory";
+import { crossedBelowMinimum, escapeLike, PAGE_SIZE } from "@/lib/inventory";
 import { allocateAcrossLines, refundLineAmount } from "@/lib/pos";
 import { calcTotals, fromMinor, toMinor, type DiscountInput, type Minor, type Totals } from "@/lib/money";
 import type { ChargeResult } from "@/server/adapters/types";
@@ -82,14 +82,15 @@ export const createPendingSale = (a: {
   validate: (totals: Totals) => void;
 }) =>
   db.$transaction(async (tx): Promise<PendingSale> => {
-    if (!(await tx.branch.findFirst({ where: { id: a.branchId, businessId: a.businessId, isActive: true }, select: { id: true } }))) throw new InventoryError("That branch is not available.");
+    const branch = await tx.branch.findFirst({ where: { id: a.branchId, businessId: a.businessId, isActive: true }, select: { id: true, name: true } });
+    if (!branch) throw new InventoryError("That branch is not available.");
     if (a.customerId && !(await tx.customer.findFirst({ where: { id: a.customerId, businessId: a.businessId }, select: { id: true } }))) throw new InventoryError("That customer was not found.");
 
     const biz = await tx.business.findUniqueOrThrow({ where: { id: a.businessId }, select: { taxRate: true, taxInclusive: true, currency: true } });
     const ids = a.lines.map((l) => l.variantId);
     const variants = await tx.productVariant.findMany({
       where: { id: { in: ids }, businessId: a.businessId, isActive: true, product: { isActive: true, archivedAt: null } },
-      select: { id: true, name: true, sku: true, sellingPrice: true, costPrice: true, product: { select: { name: true, taxable: true, trackStock: true } } },
+      select: { id: true, name: true, sku: true, sellingPrice: true, costPrice: true, minStock: true, product: { select: { name: true, taxable: true, trackStock: true } } },
     });
     if (variants.length !== ids.length) throw new InventoryError("Some items are no longer for sale. Remove them and try again.");
     const byId = new Map(variants.map((v) => [v.id, v]));
@@ -97,7 +98,7 @@ export const createPendingSale = (a: {
     const priced = a.lines.map((l) => {
       const v = byId.get(l.variantId)!;
       return {
-        variantId: v.id, quantity: l.quantity, sku: v.sku, price: minor(v.sellingPrice), cost: minor(v.costPrice),
+        variantId: v.id, quantity: l.quantity, sku: v.sku, minStock: v.minStock, price: minor(v.sellingPrice), cost: minor(v.costPrice),
         taxable: v.product.taxable, track: v.product.trackStock, productName: v.product.name, variantName: v.name,
         name: v.name !== "Default" ? `${v.product.name} \u2014 ${v.name}` : v.product.name,
       };
@@ -139,7 +140,16 @@ export const createPendingSale = (a: {
     for (const p of [...priced].sort((x, y) => x.variantId.localeCompare(y.variantId))) {
       if (!p.track) continue;
       try {
-        await applyStockChange(tx, { businessId: a.businessId, branchId: a.branchId, variantId: p.variantId, type: "SALE", delta: -p.quantity, reason: `Sale ${receiptNumber}`, refType: "order", refId: order.id, userId: a.cashierId, unitCost: fromMinor(p.cost) });
+        const change = await applyStockChange(tx, { businessId: a.businessId, branchId: a.branchId, variantId: p.variantId, type: "SALE", delta: -p.quantity, reason: `Sale ${receiptNumber}`, refType: "order", refId: order.id, userId: a.cashierId, unitCost: fromMinor(p.cost) });
+        if (crossedBelowMinimum(change.before, change.after, p.minStock)) {
+          await tx.notification.create({
+            data: {
+              businessId: a.businessId, type: "LOW_STOCK",
+              title: change.after === 0 ? `Out of stock: ${p.name}` : `Low stock: ${p.name} (${change.after} left)`,
+              body: `${branch.name}. The minimum is ${p.minStock}. Reorder or transfer stock.`,
+            },
+          });
+        }
       } catch (e) {
         if (e instanceof InventoryError) throw new InventoryError(`Not enough stock for ${p.name}.`);
         throw e;

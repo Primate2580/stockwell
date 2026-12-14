@@ -183,7 +183,7 @@ export function CartPanel({ data, slug, online, productsById, onNotice }: { data
 
         {s.method === "CARD" ? (
           <div className="mt-3 space-y-2">
-            <p className="text-xs text-muted-foreground">No card terminal is connected, so the card payment is simulated. Never type a full card number here.</p>
+            <p className="text-xs text-muted-foreground">No card terminal is connected, so the card payment is simulated. Never type a full card number here.{data.simulatedPayments ? " Test: a card ending 0002 is declined by the simulator." : ""}</p>
             <div className="grid grid-cols-2 gap-2">
               <Select value={s.cardBrand || "none"} onValueChange={(v) => s.setCard(v === "none" ? "" : v, s.cardLast4)}>
                 <SelectTrigger className="h-9" aria-label="Card brand"><SelectValue /></SelectTrigger>

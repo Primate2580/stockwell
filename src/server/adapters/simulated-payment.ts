@@ -14,7 +14,7 @@ export class SimulatedPaymentProvider implements PaymentProvider {
     if (!Number.isInteger(req.amount) || req.amount <= 0) {
       return { status: "FAILED", provider: this.key, providerRef: null, isSimulated: true, failureReason: "Invalid amount" };
     }
-    if (req.reference.endsWith("-FAIL")) {
+    if (req.simulate === "decline" || req.reference.endsWith("-FAIL")) {
       return { status: "FAILED", provider: this.key, providerRef: null, isSimulated: true, failureReason: "Simulated decline" };
     }
     return { status: "SETTLED", provider: this.key, providerRef: `sim_${req.reference}`, isSimulated: true };

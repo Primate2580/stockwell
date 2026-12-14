@@ -12,6 +12,12 @@ export function stockState(quantity: number, minStock: number): StockState {
   return "in";
 }
 
+/** True when a stock change takes a product from at-or-above its minimum to below it (or to zero), so an alert is raised once, not on every sale. */
+export function crossedBelowMinimum(before: number, after: number, minStock: number): boolean {
+  if (minStock <= 0 || after >= before) return false;
+  return before >= minStock && after < minStock;
+}
+
 /** Profit margin as a percentage of the selling price; null when there is no price. Inputs in minor units. */
 export function marginPct(cost: number, sell: number): number | null {
   return sell > 0 ? ((sell - cost) / sell) * 100 : null;

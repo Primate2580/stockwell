@@ -15,6 +15,8 @@ export type ChargeRequest = {
   amount: number;
   currency: string;
   customerEmail?: string;
+  /** Only the simulated provider reads this: lets testers force a decline. Real providers ignore it. */
+  simulate?: "decline";
 };
 
 export type ChargeResult = {

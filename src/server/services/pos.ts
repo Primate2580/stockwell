@@ -41,6 +41,8 @@ export type PosTerminalData = {
   products: PosProduct[];
   categories: { id: string; name: string }[];
   tax: { name: string; rate: number; inclusive: boolean };
+  /** True while payments are simulated, so the screen can say so and offer the test decline. */
+  simulatedPayments: boolean;
   canRefund: boolean;
   canSearchCustomers: boolean;
   canAddCustomers: boolean;
@@ -67,6 +69,7 @@ export async function getTerminal(ctx: TenantContext, userName: string, requeste
     currency: biz.currency, timeZone: biz.timezone, cashierName: userName, branch, branches, products,
     categories: [...categories].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
     tax: { name: biz.taxName, rate: Number(biz.taxRate), inclusive: biz.taxInclusive },
+    simulatedPayments: getPaymentProvider().key === "simulated",
     canRefund: can(ctx, "pos.refund"),
     canSearchCustomers: can(ctx, "customers.view"),
     canAddCustomers: can(ctx, "customers.manage"),
@@ -188,7 +191,7 @@ export async function chargeSale(ctx: TenantContext, input: unknown): Promise<Ac
     for (const [i, p] of payments.entries()) {
       let result: ChargeResult;
       try {
-        result = await provider.charge({ businessId: ctx.businessId, reference: pending.paymentRefs[i]!, method: p.method, amount: p.amountMinor, currency: pending.currency });
+        result = await provider.charge({ businessId: ctx.businessId, reference: pending.paymentRefs[i]!, method: p.method, amount: p.amountMinor, currency: pending.currency, ...(provider.key === "simulated" && p.method === "CARD" && p.cardLast4 === "0002" ? { simulate: "decline" as const } : {}) });
       } catch (e) {
         console.error("payment provider error", e);
         result = { status: "FAILED", provider: provider.key, providerRef: null, isSimulated: provider.key === "simulated", failureReason: "The payment service could not be reached" };

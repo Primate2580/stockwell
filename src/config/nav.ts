@@ -34,6 +34,6 @@ export const mainNav: NavItem[] = [
 /** Secondary navigation, separated by a divider. */
 export const secondaryNav: NavItem[] = [
   { key: "notifications", label: "Notifications", segment: "notifications", icon: Bell },
-  { key: "settings", label: "Settings", segment: "settings", icon: Settings, permission: "settings.manage" },
+  { key: "settings", label: "Settings", segment: "settings", icon: Settings },
   { key: "help", label: "Help & Support", segment: "help", icon: CircleHelp },
 ];

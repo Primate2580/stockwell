@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { csvCell, escapeLike, marginPct, parseInventoryQuery, readImportTable, stockState, toCsv } from "./inventory";
+import { crossedBelowMinimum, csvCell, escapeLike, marginPct, parseInventoryQuery, readImportTable, stockState, toCsv } from "./inventory";
 import { parseCsv } from "./csv";
 
 test("stock states", () => {
@@ -43,4 +43,15 @@ test("import validation reports rows and keeps good ones", () => {
   assert.deepEqual(r.issues.map((i) => i.row), [3, 4, 5]);
   assert.match(readImportTable(parseCsv("name,sku\nA,B\n")).fatal ?? "", /price/);
   assert.match(readImportTable([["name"]]).fatal ?? "", /header/);
+});
+
+test("low-stock alert fires once, when the minimum is crossed", () => {
+  assert.equal(crossedBelowMinimum(16, 14, 15), true);
+  assert.equal(crossedBelowMinimum(15, 14, 15), true);
+  assert.equal(crossedBelowMinimum(14, 13, 15), false); // already below, no repeat alert
+  assert.equal(crossedBelowMinimum(20, 18, 15), false);
+  assert.equal(crossedBelowMinimum(3, 0, 5), false); // was already low
+  assert.equal(crossedBelowMinimum(5, 0, 5), true);
+  assert.equal(crossedBelowMinimum(10, 5, 0), false); // no minimum set
+  assert.equal(crossedBelowMinimum(5, 8, 10), false); // stock went up
 });

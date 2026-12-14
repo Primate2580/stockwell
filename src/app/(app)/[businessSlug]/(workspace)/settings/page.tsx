@@ -1,30 +1,34 @@
-import { redirect } from "next/navigation";
 import { BusinessSettingsForm, PasswordForm, ProfileForm, SettingsSection, TaxSettingsForm } from "@/components/admin/settings-forms";
 import { Topbar, TopbarTitle } from "@/components/layout/topbar";
 import { getTenant } from "@/server/auth/context";
 import { can } from "@/server/auth/permissions";
-import { defaultSegment } from "@/server/auth/nav-access";
-import { getSettingsPage } from "@/server/services/admin";
+import { getProfileSettings, getSettingsPage } from "@/server/services/admin";
 
 export const metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
 
+/** Everyone can edit their own profile and password; business and tax settings need the settings permission. */
 export default async function Page({ params }: { params: Promise<{ businessSlug: string }> }) {
   const { businessSlug } = await params;
   const { ctx, business } = await getTenant(businessSlug);
-  if (!can(ctx, "settings.manage")) redirect(`/${businessSlug}/${defaultSegment(ctx)}`);
-  const { business: b, profile, currencyLocked } = await getSettingsPage(ctx);
+  const manage = can(ctx, "settings.manage");
+  const page = manage ? await getSettingsPage(ctx) : null;
+  const profile = page ? page.profile : await getProfileSettings(ctx);
 
   return (
     <>
       <Topbar left={<TopbarTitle>Settings</TopbarTitle>} />
       <main className="mx-auto max-w-3xl space-y-6 p-6">
-        <SettingsSection title="Business" description="How your business appears across the app and on receipts.">
-          <BusinessSettingsForm slug={business.slug} currencyLocked={currencyLocked} initial={{ name: b.name, brandName: b.brandName, registrationNumber: b.registrationNumber, businessType: b.businessType, country: b.country, currency: b.currency, timezone: b.timezone }} />
-        </SettingsSection>
-        <SettingsSection title="Tax and receipts" description="The tax added at the point of sale and the message printed on receipts.">
-          <TaxSettingsForm slug={business.slug} initial={{ taxName: b.taxName, taxRate: b.taxRate, taxInclusive: b.taxInclusive, receiptFooter: b.receiptFooter }} />
-        </SettingsSection>
+        {page ? (
+          <>
+            <SettingsSection title="Business" description="How your business appears across the app and on receipts.">
+              <BusinessSettingsForm slug={business.slug} currencyLocked={page.currencyLocked} initial={{ name: page.business.name, brandName: page.business.brandName, registrationNumber: page.business.registrationNumber, businessType: page.business.businessType, country: page.business.country, currency: page.business.currency, timezone: page.business.timezone }} />
+            </SettingsSection>
+            <SettingsSection title="Tax and receipts" description="The tax added at the point of sale and the message printed on receipts.">
+              <TaxSettingsForm slug={business.slug} initial={{ taxName: page.business.taxName, taxRate: page.business.taxRate, taxInclusive: page.business.taxInclusive, receiptFooter: page.business.receiptFooter }} />
+            </SettingsSection>
+          </>
+        ) : null}
         <SettingsSection title="Your profile" description="Your own details. Other team members see your name on sales and stock records.">
           <ProfileForm slug={business.slug} email={profile.email} initial={{ firstName: profile.firstName, lastName: profile.lastName, phone: profile.phone }} />
         </SettingsSection>
