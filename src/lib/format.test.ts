@@ -44,3 +44,13 @@ test("describeActivity", () => {
   assert.equal(describeActivity({ ...base, action: "invitation.accepted", metadata: { role: "MANAGER" } }).title, "Chidi Nwosu accepted Store Manager invite");
   assert.equal(describeActivity({ ...base, action: "something.new_thing", metadata: null }).title, "Something new thing");
 });
+
+test("describeActivity covers the events the app writes", () => {
+  const base = { actorName: "Adaeze Okafor", currency: "NGN" };
+  assert.equal(describeActivity({ ...base, action: "staff.invited", metadata: { email: "tolu@x.com", role: "CASHIER" } }).title, "tolu@x.com invited as Cashier");
+  assert.equal(describeActivity({ ...base, action: "category.created", metadata: { name: "Beauty" } }).title, "Category added: Beauty");
+  assert.equal(describeActivity({ ...base, action: "stock.adjusted", metadata: { before: 6, after: 12 } }).title, "Stock adjusted (6 \u2192 12)");
+  assert.equal(describeActivity({ ...base, action: "stock.transferred", metadata: { reference: "TRF-0001", items: 2 } }).title, "Stock transfer TRF-0001 \u00b7 2 products");
+  assert.equal(describeActivity({ ...base, action: "sale.refunded", metadata: { reference: "RFD-0001", amount: "24000.00" } }).title, "Refund RFD-0001 \u00b7 \u20a624,000");
+  assert.equal(describeActivity({ ...base, action: "expense.created", metadata: { category: "Rent", amount: "850000" } }).title, "Expense recorded: Rent \u00b7 \u20a6850,000");
+});

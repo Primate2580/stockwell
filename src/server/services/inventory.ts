@@ -1,5 +1,6 @@
 import "server-only";
 import { isUniqueViolation } from "@/lib/db-errors";
+import { unexpectedMessage } from "@/lib/describe-error";
 import { PAGE_SIZE, marginPct, readImportTable, stockState, toCsv, type InventoryQuery, type StockState } from "@/lib/inventory";
 import { parseCsv } from "@/lib/csv";
 import { sniffImage } from "@/lib/image";
@@ -26,7 +27,7 @@ async function run<T extends object>(fn: () => Promise<ActionResult<T>>): Promis
     if (isUniqueViolation(e, "sku")) return fail("That SKU is already used by another product.", { fieldErrors: { "variants.0.sku": "SKU already in use" } });
     if (isUniqueViolation(e, "barcode")) return fail("That barcode is already used by another product.");
     console.error("inventory action failed", e);
-    return fail("Something went wrong on our side. Please try again.");
+    return fail(unexpectedMessage(e));
   }
 }
 
@@ -97,7 +98,9 @@ export async function getInventoryPage(ctx: TenantContext, business: { currency:
 
 function toCatalogRow(r: repo.VariantRow): CatalogRow {
   const cost = minor(r.costPrice), sell = minor(r.sellingPrice);
-  const detail = [r.description, r.variantName !== "Default" ? r.variantName : null].filter(Boolean).join(" \u00b7 ");
+  const parts = (r.description ?? "").split(" \u00b7 ").map((x) => x.trim().toLowerCase());
+  const showVariant = r.variantName !== "Default" && !parts.includes(r.variantName.trim().toLowerCase());
+  const detail = [r.description, showVariant ? r.variantName : null].filter(Boolean).join(" \u00b7 ");
   return {
     id: r.id, productId: r.productId, name: r.productName, detail, imageUrl: r.imageUrl, sku: r.sku, barcode: r.barcode,
     category: r.categoryName, supplier: r.supplierName, cost, sell, margin: marginPct(cost, sell), qty: r.qty, min: r.minStock, state: stockState(r.qty, r.minStock),

@@ -98,7 +98,7 @@ export async function getDashboard(
   });
 
   // Activity: payout events are finance information, so they are only shown to people who may see payments.
-  const visibleAudit = audit.filter((a) => can(ctx, "payments.view") || !a.action.startsWith("payout.")).slice(0, 4);
+  const visibleAudit = audit.filter((a) => a.action !== "sale.completed" && (can(ctx, "payments.view") || !a.action.startsWith("payout."))).slice(0, 4);
   const actorIds = [...new Set(visibleAudit.map((a) => a.actorId).filter((id): id is string => !!id))];
   const actors = new Map((await repo.userNames(actorIds)).map((u) => [u.id, `${u.firstName} ${u.lastName}`]));
 

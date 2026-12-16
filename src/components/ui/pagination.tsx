@@ -25,7 +25,7 @@ export function Pagination({ page, pageSize, total, onPageChange, noun = "items"
   return (
     <div className="flex items-center justify-between gap-4">
       <p className="text-xs text-muted-foreground">
-        Showing {from}–{to} of {total.toLocaleString("en-NG")} {noun}
+        {total === 0 ? `No ${noun} to show` : `Showing ${from}–${to} of ${total.toLocaleString("en-NG")} ${noun}`}
       </p>
       <nav className="flex items-center gap-1.5" aria-label="Pagination">
         <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>Previous</Button>

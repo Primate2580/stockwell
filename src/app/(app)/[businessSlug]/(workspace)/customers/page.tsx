@@ -46,7 +46,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <TableCell className="px-6"><p className="font-medium">{c.name}</p><p className="text-xs text-muted-foreground">{c.city ?? "No city"}</p></TableCell>
                   <TableCell><p className="text-[13px]">{c.phone ?? "—"}</p><p className="text-xs text-muted-foreground">{c.email ?? ""}</p></TableCell>
                   <TableCell className="tabular text-right">{c.orders.toLocaleString("en")}</TableCell>
-                  <TableCell className="tabular whitespace-nowrap text-right font-medium">{formatMoney(c.spent, { currency: business.currency })}</TableCell>
+                  <TableCell className="tabular whitespace-nowrap text-right font-medium">{formatMoney(c.spent, { currency: business.currency, fractionDigits: 0 })}</TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{c.lastOrderAt ? day(c.lastOrderAt) : "Never"}</TableCell>
                   <TableCell><CustomerRowActions slug={business.slug} customer={c} canManage={canManage} /></TableCell>
                 </TableRow>

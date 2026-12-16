@@ -1,5 +1,6 @@
 import "server-only";
 import { isUniqueViolation } from "@/lib/db-errors";
+import { unexpectedMessage } from "@/lib/describe-error";
 import { PAGE_SIZE } from "@/lib/inventory";
 import { toMinor, formatMoney, type DiscountInput, type Minor } from "@/lib/money";
 import type { PosProduct } from "@/lib/pos";
@@ -26,7 +27,7 @@ async function run<T extends object>(fn: () => Promise<ActionResult<T>>): Promis
     if (e instanceof InventoryError) return fail(e.message);
     if (isUniqueViolation(e)) return fail("That was already recorded. Refresh and check before trying again.");
     console.error("pos action failed", e);
-    return fail("Something went wrong on our side. Please try again.");
+    return fail(unexpectedMessage(e));
   }
 }
 
@@ -151,7 +152,8 @@ async function buildReceipt(ctx: TenantContext, orderId: string) {
 
 /* ───────────── charge ───────────── */
 
-export type SaleResult = { receipt: ReceiptData };
+/** `receipt` is null only if the sale was saved but the receipt could not be built; the sale itself is complete. */
+export type SaleResult = { receipt: ReceiptData | null; receiptNumber: string };
 
 export async function chargeSale(ctx: TenantContext, input: unknown): Promise<ActionResult<SaleResult>> {
   return run<SaleResult>(async () => {
@@ -205,9 +207,22 @@ export async function chargeSale(ctx: TenantContext, input: unknown): Promise<Ac
       return fail(`Payment failed: ${failure}. The sale was cancelled and the stock was put back.`);
     }
 
-    await repo.finalizeSale({ businessId: ctx.businessId, orderId: pending.orderId, cashierId: ctx.userId, total: pending.totals.total, changeDue, payments: attempts });
-    const { receipt } = await buildReceipt(ctx, pending.orderId);
-    return { ok: true as const, receipt };
+    try {
+      await repo.finalizeSale({ businessId: ctx.businessId, orderId: pending.orderId, cashierId: ctx.userId, total: pending.totals.total, changeDue, payments: attempts });
+    } catch (e) {
+      // Do not leave a half-finished sale holding stock: cancel it so the stock goes back, then report the problem.
+      console.error("finalizeSale failed", e);
+      await repo.cancelSale({ businessId: ctx.businessId, orderId: pending.orderId, cashierId: ctx.userId, attempts, reason: "The payment could not be recorded" }).catch((err) => console.error("cancelSale after finalize failure also failed", err));
+      throw e;
+    }
+    // The sale is final from here on. A problem building the receipt must never look like a failed sale.
+    try {
+      const { receipt } = await buildReceipt(ctx, pending.orderId);
+      return { ok: true as const, receipt, receiptNumber: pending.receiptNumber };
+    } catch (e) {
+      console.error("buildReceipt failed after a completed sale", e);
+      return { ok: true as const, receipt: null, receiptNumber: pending.receiptNumber };
+    }
   });
 }
 

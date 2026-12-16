@@ -1,6 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
-import { AlertTriangle, Activity, History, Landmark, Truck, UserPlus, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Activity, History, Landmark, ReceiptText, Truck, UserPlus, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -20,6 +20,7 @@ const activityIcon: Record<ActivityKind, { icon: LucideIcon; className: string }
   purchase: { icon: Truck, className: "text-brand" },
   staff: { icon: UserPlus, className: "text-brand" },
   workspace: { icon: Activity, className: "text-brand" },
+  sale: { icon: ReceiptText, className: "text-brand" },
   other: { icon: Activity, className: "text-muted-foreground" },
 };
 const statusBadge: Record<TransactionRow["status"], { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
@@ -43,7 +44,7 @@ function SectionCard({ title, action, icon, children, className }: { title: stri
 
 export function DashboardView({ data, slug }: { data: DashboardData; slug: string }) {
   const { kpis, currency } = data;
-  const money = (m: number) => formatMoney(m, { currency });
+  const money = (m: number) => formatMoney(m, { currency, fractionDigits: 0 });
   const sales = kpis.totalSales.changePct;
   const todayChange = kpis.todayRevenue.changePct;
 
@@ -92,7 +93,7 @@ export function DashboardView({ data, slug }: { data: DashboardData; slug: strin
               {data.topProducts.map((p, i) => (
                 <li key={`${p.name}-${i}`} className="flex items-center justify-between gap-3 border-t py-3.5 first:border-t-0">
                   <div className="min-w-0">
-                    <p className="truncate font-display text-[15px] font-semibold leading-tight">{p.name}</p>
+                    <p className="truncate font-display text-[15px] font-semibold leading-tight" title={p.name}>{p.name}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">{plural(p.units, "unit", "units")} sold</p>
                   </div>
                   <p className="tabular shrink-0 font-display text-[15px] font-semibold">{money(p.revenue)}</p>

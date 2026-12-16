@@ -9,7 +9,7 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en
 
 export function InventoryView({ data, timeZone }: { data: InventoryPageData; timeZone: string }) {
   const { kpis, currency, query } = data;
-  const money = (m: number) => formatMoney(m, { currency });
+  const money = (m: number) => formatMoney(m, { currency, fractionDigits: 0 });
   const attention = kpis.low + kpis.out;
   const where = data.selectedBranch ? "at this branch" : "across your branches";
 

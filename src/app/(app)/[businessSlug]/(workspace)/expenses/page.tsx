@@ -35,7 +35,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <Topbar left={<TopbarTitle>Expenses</TopbarTitle>} right={<AddExpenseButton refs={refs} />} />
       <main className="space-y-4 p-6">
         <div className="grid grid-cols-3 gap-4">
-          <StatCard size="md" label={`Total expenses · ${rangeLabel[query.range]}`} value={formatMoney(data.sum, { currency: business.currency })} hint={query.category ? `Category: ${query.category}` : "All categories"} />
+          <StatCard size="md" label={`Total expenses · ${rangeLabel[query.range]}`} value={formatMoney(data.sum, { currency: business.currency, fractionDigits: 0 })} hint={query.category ? `Category: ${query.category}` : "All categories"} />
           <StatCard size="md" label="Records" value={data.total.toLocaleString("en")} hint="Matching the filters below" />
           <StatCard size="md" label="Categories used" value={String(data.categories.length)} hint="Across all time" />
         </div>

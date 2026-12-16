@@ -13,7 +13,9 @@ function create() {
     connectionTimeoutMillis: 15_000,
     max: 10,
   });
-  return new PrismaClient({ adapter });
+  // Every query to a remote database costs a network round trip, so a sale or a transfer that runs
+  // a couple of dozen queries can take longer than Prisma's default 5 s transaction limit.
+  return new PrismaClient({ adapter, transactionOptions: { maxWait: 10_000, timeout: 30_000 } });
 }
 
 export const db = globalForPrisma.prisma ?? create();

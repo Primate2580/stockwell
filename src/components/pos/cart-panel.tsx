@@ -89,23 +89,28 @@ export function CartPanel({ data, slug, online, productsById, onNotice }: { data
       ...(s.method === "CASH" && s.tendered.trim() && tenderedMinor !== null && tenderedMinor > totals.total ? { cashTendered: fromMinor(tenderedMinor) } : {}),
     });
     setBusy(false);
-    if (result.ok) { s.setCompleted(result.receipt); router.refresh(); return; }
+    if (result.ok) {
+      if (result.receipt) s.setCompleted(result.receipt);
+      else { s.reset(data.branch.id); onNotice(`Sale ${result.receiptNumber} is complete, but its receipt could not be loaded. Open it from History & Refunds.`); }
+      router.refresh();
+      return;
+    }
     setError(result.message ?? "The sale could not be completed.");
     router.refresh(); // pull fresh stock levels and prices
   };
 
   return (
-    <aside aria-label="Current sale" className="sticky top-6 max-h-[calc(100vh-120px)] self-start overflow-y-auto rounded-2xl border bg-white shadow-card">
-      <div className="flex items-center gap-3 border-b bg-surface px-5 py-4">
+    <aside aria-label="Current sale" className="sticky top-6 flex max-h-[calc(100vh-120px)] flex-col self-start overflow-y-auto rounded-2xl border bg-white shadow-card">
+      <div className="flex shrink-0 items-center gap-3 border-b bg-surface px-5 py-4">
         <CustomerIcon />
         <CustomerPicker slug={slug} value={s.customer} onChange={s.setCustomer} canSearch={data.canSearchCustomers} canAdd={data.canAddCustomers} />
         <Button variant="ghost" size="sm" onClick={clearAll} disabled={empty && !s.customer}>Clear</Button>
       </div>
 
       {empty ? (
-        <p className="px-5 py-10 text-center text-sm text-muted-foreground">The cart is empty. Tap a product or scan a barcode.</p>
+        <p className="px-5 py-6 text-center text-sm text-muted-foreground">The cart is empty. Tap a product or scan a barcode.</p>
       ) : (
-        <ul>
+        <ul className="min-h-[72px] flex-1 overflow-y-auto">
           {s.lines.map((l) => {
             const p = productsById.get(l.variantId);
             if (!p) return null;
@@ -127,7 +132,7 @@ export function CartPanel({ data, slug, online, productsById, onNotice }: { data
         </ul>
       )}
 
-      <div className="border-y bg-surface px-5 py-3">
+      <div className="shrink-0 border-y bg-surface px-5 py-3">
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium text-muted-foreground">Discount</span>
           <div className="flex items-center gap-1.5" role="group" aria-label="Discount">
@@ -149,14 +154,14 @@ export function CartPanel({ data, slug, online, productsById, onNotice }: { data
         {data.maxCashierDiscountPct !== null ? <p className="mt-1.5 text-right text-[11px] text-muted-foreground">Up to {data.maxCashierDiscountPct}% without a manager.</p> : null}
       </div>
 
-      <dl className="space-y-1.5 px-5 py-4 text-[13px]">
+      <dl className="shrink-0 space-y-1.5 px-5 py-4 text-[13px]">
         <div className="flex justify-between text-muted-foreground"><dt>Subtotal</dt><dd className="tabular">{money(totals.subtotal)}</dd></div>
         <div className="flex justify-between text-muted-foreground"><dt>Discount</dt><dd className="tabular text-success-fg">-{money(totals.discountAmount)}</dd></div>
         <div className="flex justify-between text-muted-foreground"><dt>{data.tax.name} ({data.tax.rate}%){data.tax.inclusive ? " incl." : ""}</dt><dd className="tabular">{money(totals.taxAmount)}</dd></div>
         <div className="flex items-baseline justify-between border-t pt-3"><dt className="font-display text-lg">Total due</dt><dd className="font-display text-[26px] font-medium tabular">{money(totals.total)}</dd></div>
       </dl>
 
-      <div className="border-t bg-surface px-5 py-4">
+      <div className="shrink-0 border-t bg-surface px-5 py-4">
         <p className="mb-2 text-xs font-medium text-muted-foreground">Payment method</p>
         <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Payment method">
           {methods.map(({ value, label, icon: Icon }) => {
@@ -170,7 +175,7 @@ export function CartPanel({ data, slug, online, productsById, onNotice }: { data
           })}
         </div>
 
-        {s.method === "CASH" ? (
+        {s.method === "CASH" && !empty ? (
           <div className="mt-3 space-y-2">
             <label htmlFor="tendered" className="text-xs font-medium text-muted-foreground">Cash received</label>
             <Input id="tendered" inputMode="decimal" placeholder={fromMinor(totals.total).replace(/\.00$/, "")} value={s.tendered} onChange={(e) => s.setTendered(e.target.value)} disabled={empty} />

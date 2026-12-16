@@ -17,7 +17,7 @@ export default async function Page({ params }: { params: Promise<{ businessSlug:
   const { ctx, business } = await getTenant(businessSlug);
   if (!can(ctx, "branches.manage")) redirect(`/${businessSlug}/${defaultSegment(ctx)}`);
   const rows = await getBranchesPage(ctx);
-  const money = (m: number) => formatMoney(m, { currency: business.currency });
+  const money = (m: number) => formatMoney(m, { currency: business.currency, fractionDigits: 0 });
 
   return (
     <>

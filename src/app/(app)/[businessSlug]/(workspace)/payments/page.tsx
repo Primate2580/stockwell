@@ -34,7 +34,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!can(ctx, "payments.view")) redirect(`/${businessSlug}/${defaultSegment(ctx)}`);
   const query = parsePaymentQuery(await searchParams);
   const data = await getPaymentsPage(ctx, { currency: business.currency, timezone: business.timezone }, query);
-  const money = (m: number) => formatMoney(m, { currency: business.currency });
+  const money = (m: number) => formatMoney(m, { currency: business.currency, fractionDigits: 0 });
+  const exact = (m: number) => formatMoney(m, { currency: business.currency, fractionDigits: 2 });
   const { kpis } = data;
   const when = (iso: string) => new Intl.DateTimeFormat("en", { timeZone: business.timezone, month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", hour12: false }).format(new Date(iso));
   const exportParams = new URLSearchParams({ business: business.slug });
@@ -100,7 +101,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                       <TableCell className="text-muted-foreground">{t.channel}</TableCell>
                       <TableCell><Badge tone={b.tone}>{b.label}</Badge></TableCell>
                       <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{when(t.at)}</TableCell>
-                      <TableCell className="tabular whitespace-nowrap px-6 text-right font-medium">{money(t.amount)}</TableCell>
+                      <TableCell className="tabular whitespace-nowrap px-6 text-right font-medium">{exact(t.amount)}</TableCell>
                     </TableRow>
                   );
                 })}

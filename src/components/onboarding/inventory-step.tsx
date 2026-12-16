@@ -83,15 +83,15 @@ function InventoryForm() {
     <StepCard title="Add your initial inventory" description="Import a product spreadsheet or enter a few starter items to begin selling right away.">
       <form onSubmit={onSubmit} noValidate>
         <div className="flex items-center justify-between rounded-xl border border-dashed border-slate-400 bg-surface px-5 py-4">
-          <div className="flex items-center gap-3.5">
-            <span className="grid h-[38px] w-[38px] place-items-center rounded-[10px] bg-mint text-mint-fg"><FileUp className="h-[18px] w-[18px]" aria-hidden /></span>
-            <div>
+          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+            <span className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[10px] bg-mint text-mint-fg"><FileUp className="h-[18px] w-[18px]" aria-hidden /></span>
+            <div className="min-w-0">
               <p className="text-sm font-semibold">Bulk import via CSV</p>
-              <p className="text-xs text-muted-foreground">Columns: name, sku, price, stock. Opening stock is recorded in your stock history.</p>
+              <p className="text-xs text-muted-foreground">Columns: name, sku, price, stock.</p>
             </div>
           </div>
           <input ref={fileRef} type="file" accept=".csv,text/csv" className="sr-only" tabIndex={-1} onChange={onFile} aria-label="Choose a CSV file" />
-          <Button type="button" variant="outline" size="md" onClick={() => fileRef.current?.click()}>Upload CSV</Button>
+          <Button type="button" variant="outline" size="md" className="ml-4 shrink-0" onClick={() => fileRef.current?.click()}>Upload CSV</Button>
         </div>
         {importNote ? <div className="mt-3"><FormMessage tone={importNote.tone}>{importNote.text}</FormMessage></div> : null}
 

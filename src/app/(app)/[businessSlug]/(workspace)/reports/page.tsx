@@ -45,7 +45,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!can(ctx, "reports.view")) redirect(`/${businessSlug}/${defaultSegment(ctx)}`);
   const query = parseReportQuery(await searchParams);
   const r = await getReport(ctx, { currency: business.currency }, query);
-  const money = (m: number) => formatMoney(m, { currency: r.currency });
+  const money = (m: number) => formatMoney(m, { currency: r.currency, fractionDigits: 0 });
   const exportParams = new URLSearchParams({ business: business.slug, range: query.range });
   if (r.selectedBranch) exportParams.set("branch", r.selectedBranch);
   const k = r.kpis;
