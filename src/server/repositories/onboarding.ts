@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import type { BusinessType, OnboardingTaskKey, Role } from "@/generated/prisma/enums";
+import { TRIAL_DAYS } from "@/config/plans";
 import { RESERVED_SLUGS, slugify } from "@/lib/slug";
 
 export type NewBusinessData = {
@@ -18,6 +19,7 @@ export type NewBusinessData = {
   branch: { name: string; code: string; city: string; state: string | null };
   invites: { email: string; role: Role; tokenHash: string }[];
   products: { name: string; sku: string; price: string; stock: number }[];
+  papers: { gsm: number; size: string; reams: number; lowAt: number }[];
   tasks: Record<OnboardingTaskKey, boolean>;
   ipAddress: string | null;
 };
@@ -66,6 +68,13 @@ export const onboardingRepository = {
         });
       }
 
+      await tx.subscription.create({ data: { businessId, plan: "GROWTH", status: "TRIAL", currentPeriodEnd: new Date(now.getTime() + TRIAL_DAYS * 86_400_000) } });
+
+      for (const p of data.papers) {
+        const paper = await tx.paperStock.create({ data: { businessId, branchId: branch.id, ...p }, select: { id: true } });
+        await tx.paperMovement.create({ data: { businessId, paperId: paper.id, type: "OPENING", delta: p.reams, after: p.reams, createdById: data.ownerId } });
+      }
+
       if (data.products.length > 0) {
         const category = await tx.category.create({ data: { businessId, name: "General", slug: "general" }, select: { id: true } });
         for (const p of data.products) {
@@ -106,13 +115,14 @@ export const onboardingRepository = {
 
   /** Checklist data for the "Get started" page. Always scoped by businessId. */
   getChecklist: async (businessId: string) => {
-    const [tasks, business, branch, pendingInvites, productCount] = await Promise.all([
+    const [tasks, business, branch, pendingInvites, productCount, paperCount] = await Promise.all([
       db.onboardingTask.findMany({ where: { businessId }, select: { key: true, completedAt: true } }),
       db.business.findUnique({ where: { id: businessId }, select: { name: true, businessType: true, country: true, currency: true } }),
       db.branch.findFirst({ where: { businessId, isHeadquarters: true }, select: { name: true } }),
       db.invitation.count({ where: { businessId } }),
       db.product.count({ where: { businessId, archivedAt: null } }),
+      db.paperStock.count({ where: { businessId, isActive: true } }),
     ]);
-    return { tasks, business, branchName: branch?.name ?? null, inviteCount: pendingInvites, productCount };
+    return { tasks, business, branchName: branch?.name ?? null, inviteCount: pendingInvites, productCount, paperCount };
   },
 };

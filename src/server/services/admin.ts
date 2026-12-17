@@ -6,6 +6,7 @@ import { toMinor, type Minor } from "@/lib/money";
 import type { Role } from "@/generated/prisma/enums";
 import { getEmailProvider } from "@/server/adapters";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
+import { outletLimitMessage } from "./plan-limits";
 import { AccessError, assertCan, type TenantContext } from "@/server/auth/permissions";
 import { generateToken, hashInviteToken } from "@/server/auth/tokens";
 import { dashboardRepository } from "@/server/repositories/dashboard";
@@ -131,6 +132,10 @@ export const saveBranch = (ctx: TenantContext, id: string | null, input: unknown
     assertCan(ctx, "branches.manage");
     const parsed = branchFormSchema.safeParse(input);
     if (!parsed.success) return invalid(parsed.error);
+    if (!id) {
+      const limit = await outletLimitMessage(ctx.businessId);
+      if (limit) return fail(limit);
+    }
     if (id) await branchesRepo.updateBranch(ctx.businessId, ctx.userId, id, parsed.data);
     else await branchesRepo.createBranch(ctx.businessId, ctx.userId, parsed.data);
     return { ok: true as const };
@@ -141,6 +146,10 @@ export const toggleBranch = (ctx: TenantContext, id: unknown, active: boolean) =
     assertCan(ctx, "branches.manage");
     const parsed = entityIdSchema.safeParse(id);
     if (!parsed.success) return fail("That branch could not be found.");
+    if (active) {
+      const limit = await outletLimitMessage(ctx.businessId);
+      if (limit) return fail(limit);
+    }
     await branchesRepo.setBranchActive(ctx.businessId, ctx.userId, parsed.data, active);
     return { ok: true as const };
   });

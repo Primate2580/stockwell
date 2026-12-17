@@ -45,7 +45,7 @@ export function InviteStaffButton({ slug, roles, branches }: { slug: string; rol
           {sent ? (
             <>
               <DialogHeader><DialogTitle>Invitation saved</DialogTitle><DialogDescription>{sent} will be added to your business when they create an account with that email and verify it.</DialogDescription></DialogHeader>
-              <FormMessage tone="success">Email delivery is simulated until an email provider is connected, so nothing was sent. In development, read the message in the dev outbox.</FormMessage>
+              <FormMessage tone="success">Invitation recorded and the email handed to your mail provider. If it does not arrive, check the spam folder and your email settings.</FormMessage>
               <DialogFooter><Button onClick={close}>Done</Button></DialogFooter>
             </>
           ) : (

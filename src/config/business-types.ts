@@ -7,4 +7,5 @@ export const businessTypeInfo: Record<BusinessType, { label: string; description
   WHOLESALE: { label: "Wholesale & Distribution", description: "Bulk B2B orders and warehousing" },
   SERVICES: { label: "Services & Agency", description: "Invoicing, retainers, and client billing" },
   MARKETPLACE: { label: "Marketplace", description: "Multiple sellers under one roof" },
+  PRINTING_PRESS: { label: "Printing Press", description: "Count and track paper reams by weight" },
 };

@@ -1,3 +1,4 @@
+import { PLANS, TRIAL_DAYS } from "@/config/plans";
 /**
  * All copy for the public marketing site lives here so it can be edited (or swapped for another
  * organisation) without touching components. Brand name and contact details come from config/brand.ts.
@@ -95,17 +96,14 @@ export const testimonials = {
 export type Plan = { id: string; name: string; description: string; monthly: number | null; features: string[]; cta: { label: string; href: string }; popular?: boolean };
 
 export const pricing = {
-  title: "Transparent pricing that scales with you",
-  description: "Start free for 14 days. No hidden setup fees or long-term lock-in.",
-  annualDiscount: 20, // percent
-  plans: [
-    { id: "starter", name: "Starter", description: "For solo founders and single-store merchants.", monthly: 18000,
-      features: ["1 store location & 2 team seats", "Payments, invoicing & receipts", "Up to 500 tracked SKUs"], cta: { label: "Start free trial", href: "/sign-up" } },
-    { id: "growth", name: "Growth", description: "For multi-branch teams scaling operations.", monthly: 48000, popular: true,
-      features: ["Up to 5 branches & 15 team seats", "Multi-currency wallets (NGN, USD, KES)", "Automated payouts & supplier POs", "Unlimited SKUs & priority support"], cta: { label: "Get Started", href: "/sign-up" } },
-    { id: "enterprise", name: "Enterprise", description: "For high-volume groups and custom ERPs.", monthly: null,
-      features: ["Unlimited branches, entities & users", "Dedicated treasury & custom API SLAs", "On-site onboarding & account manager"], cta: { label: "Book a Demo", href: "/#support" } },
-  ] satisfies Plan[],
+  title: "Simple pricing by number of outlets",
+  description: `Start free for ${TRIAL_DAYS} days. Pay monthly or yearly; nothing renews automatically.`,
+  annualDiscount: Math.round((1 - PLANS[0]!.yearly / (PLANS[0]!.monthly * 12)) * 100),
+  plans: PLANS.map((p) => ({
+    id: p.tier, name: p.name, description: p.description, monthly: p.monthly as number | null,
+    features: [p.outlets, "Warehouse, store or printing press", "Stock alerts by email", "Customer service in the app"],
+    popular: p.tier === "GROWTH", cta: { label: "Start free trial", href: "/sign-up" },
+  })),
 };
 
 export const faq = {

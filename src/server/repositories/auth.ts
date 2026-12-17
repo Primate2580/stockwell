@@ -9,9 +9,10 @@ export type SessionUser = {
   lastName: string;
   phone: string | null;
   emailVerifiedAt: Date | null;
+  platformRole: import("@/generated/prisma/enums").PlatformRole | null;
 };
 
-const sessionUserSelect = { id: true, email: true, firstName: true, lastName: true, phone: true, emailVerifiedAt: true } as const;
+const sessionUserSelect = { platformRole: true, id: true, email: true, firstName: true, lastName: true, phone: true, emailVerifiedAt: true } as const;
 
 export const userRepository = {
   /** Includes passwordHash: only the auth service may use this. */
@@ -59,6 +60,8 @@ export const codeRepository = {
 
   latestActive: (userId: string, purpose: VerificationPurpose) =>
     db.verificationCode.findFirst({ where: { userId, purpose, consumedAt: null }, orderBy: { createdAt: "desc" } }),
+
+  discard: (userId: string, purpose: VerificationPurpose) => db.verificationCode.deleteMany({ where: { userId, purpose, consumedAt: null } }),
 
   recordFailedAttempt: (id: string) => db.verificationCode.update({ where: { id }, data: { attempts: { increment: 1 } }, select: { id: true } }),
 };
@@ -110,11 +113,13 @@ export const accountRepository = {
 };
 
 export const membershipRepository = {
+  isPlatformStaff: async (userId: string) => !!(await db.user.findFirst({ where: { id: userId, platformRole: { not: null } }, select: { id: true } })),
+
   listActiveForUser: (userId: string) =>
     db.membership.findMany({
       where: { userId, status: "ACTIVE" },
       orderBy: { createdAt: "asc" },
-      select: { id: true, role: true, business: { select: { id: true, slug: true, name: true } } },
+      select: { id: true, role: true, business: { select: { id: true, slug: true, name: true, businessType: true } } },
     }),
 
   findActiveBySlug: (userId: string, slug: string) =>
@@ -124,7 +129,9 @@ export const membershipRepository = {
         role: true,
         branches: { select: { branchId: true } },
         business: {
-          select: { id: true, name: true, slug: true, country: true, currency: true, timezone: true, brandName: true, onboardingDoneAt: true },
+          select: { id: true, name: true, slug: true, country: true, currency: true, timezone: true, brandName: true, onboardingDoneAt: true,
+            businessType: true, suspendedAt: true, subscription: { select: { plan: true, status: true, currentPeriodEnd: true } },
+          },
         },
       },
     }),

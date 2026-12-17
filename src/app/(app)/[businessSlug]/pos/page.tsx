@@ -19,11 +19,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { businessSlug } = await params;
   const query = parseHistoryQuery(await searchParams);
   const { ctx, business, user } = await getTenant(businessSlug);
+  if (business.businessType === "PRINTING_PRESS") redirect(`/${businessSlug}/paper`);
   const canSell = can(ctx, "pos.sell");
-  const canHistory = can(ctx, "orders.view");
+  const canHistory = can(ctx, "pos.history");
   const tab = query.tab === "history" ? (canHistory ? "history" : "sale") : canSell ? "sale" : "history";
   if (tab === "sale" && !canSell) redirect(`/${businessSlug}/${defaultSegment(ctx)}`);
   const backHref = can(ctx, "dashboard.view") ? `/${businessSlug}/overview` : `/${businessSlug}`;
+  const tillOnly = !can(ctx, "dashboard.view");
   const cashierName = `${user.firstName} ${user.lastName.charAt(0)}.`;
 
   const branches = await dashboardRepository.branches(ctx.businessId, ctx.branchIds);
@@ -31,7 +33,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const header = (
     <PosHeader
       backHref={backHref} title={`${resolveBrand(business).name} POS`} branchId={branch?.id ?? ""} branches={branches}
-      cashierName={cashierName} tab={tab} canSell={canSell} canHistory={canHistory}
+      cashierName={cashierName} tillOnly={tillOnly} tab={tab} canSell={canSell} canHistory={canHistory}
     />
   );
 

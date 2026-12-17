@@ -31,6 +31,14 @@ export const PERMISSIONS = [
   "staff.manage",
   "branches.manage",
   "settings.manage",
+  "pos.history",
+  "pos.customers",
+  "paper.view",
+  "paper.count",
+  "paper.manage",
+  "messages.send",
+  "support.use",
+  "billing.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -41,9 +49,12 @@ const manager: Permission[] = [
   "dashboard.view", "pos.sell", "pos.refund", "orders.view", "orders.manage",
   "products.view", "products.manage", "inventory.adjust", "inventory.transfer", "inventory.import",
   "customers.view", "customers.manage", "suppliers.manage", "purchasing.manage", "reports.view",
+  "pos.history", "pos.customers", "paper.view", "paper.count", "paper.manage", "messages.send", "support.use",
 ];
 
-const cashier: Permission[] = ["pos.sell", "orders.view", "products.view", "customers.view", "customers.manage"];
+// Sales rep / cashier / front desk: the till only (in a printing press: counting paper only).
+// pos.history and pos.customers exist so the till works without opening any other page.
+const cashier: Permission[] = ["pos.sell", "pos.history", "pos.customers", "paper.view", "paper.count"];
 
 const finance: Permission[] = [
   "dashboard.view", "orders.view", "products.view", "customers.view",
@@ -52,7 +63,7 @@ const finance: Permission[] = [
 
 export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
   OWNER: all,
-  ADMIN: all,
+  ADMIN: new Set(PERMISSIONS.filter((p) => p !== "billing.manage")),
   MANAGER: new Set(manager),
   CASHIER: new Set(cashier),
   FINANCE: new Set(finance),

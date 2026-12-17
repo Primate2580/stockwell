@@ -1,7 +1,6 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Controller } from "react-hook-form";
 import { KeyRound } from "lucide-react";
 import { defaultBrand } from "@/config/brand";
@@ -18,7 +17,6 @@ import { AuthCard, AuthFooter, AuthHeading, FormMessage } from "./auth-card";
 import { PasswordInput } from "./password-input";
 
 export function SignInForm({ passwordWasReset = false }: { passwordWasReset?: boolean }) {
-  const router = useRouter();
   const [formError, setFormError] = React.useState<string | null>(null);
   const [redirecting, setRedirecting] = React.useState(false);
   const { register, control, handleSubmit, setError, formState: { errors, isSubmitting } } = useZodForm(signInSchema, {
@@ -30,7 +28,7 @@ export function SignInForm({ passwordWasReset = false }: { passwordWasReset?: bo
     const result = await signInAction(values);
     if (result.ok) {
       setRedirecting(true);
-      router.replace(result.redirectTo);
+      window.location.replace(result.redirectTo); // full load, so the address bar matches after server redirects
       return;
     }
     applyFieldErrors(result.fieldErrors, (name, message) => setError(name as never, { message }));

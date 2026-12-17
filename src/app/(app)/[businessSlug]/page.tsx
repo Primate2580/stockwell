@@ -5,6 +5,6 @@ import { defaultSegment } from "@/server/auth/nav-access";
 /** /{business} lands on the first page this member is allowed to use. */
 export default async function Page({ params }: { params: Promise<{ businessSlug: string }> }) {
   const { businessSlug } = await params;
-  const { ctx } = await getTenant(businessSlug);
-  redirect(`/${businessSlug}/${defaultSegment(ctx)}`);
+  const { ctx, business } = await getTenant(businessSlug);
+  redirect(`/${businessSlug}/${defaultSegment(ctx, business.businessType)}`);
 }

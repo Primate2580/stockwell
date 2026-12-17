@@ -46,7 +46,7 @@ function codeEmail(purpose: VerificationPurpose, code: string, firstName: string
 async function issueCode(
   user: { id: string; email: string; firstName: string },
   purpose: VerificationPurpose,
-): Promise<{ ok: true } | { ok: false; retryAfterSec: number }> {
+): Promise<{ ok: true } | { ok: false; retryAfterSec: number; sendFailed?: boolean }> {
   const last = await codeRepository.latestCreatedAt(user.id, purpose);
   if (last) {
     const wait = RESEND_COOLDOWN_SEC - Math.floor((Date.now() - last.getTime()) / 1000);
@@ -55,7 +55,13 @@ async function issueCode(
   const code = generateCode();
   await codeRepository.issue(user.id, purpose, hashVerificationCode(code, { userId: user.id, purpose }, secret()), new Date(Date.now() + CODE_TTL_MS));
   const mail = codeEmail(purpose, code, user.firstName);
-  await getEmailProvider().send({ to: user.email, subject: mail.subject, body: mail.body, kind: purpose });
+  try {
+    await getEmailProvider().send({ to: user.email, subject: mail.subject, body: mail.body, kind: purpose });
+  } catch (error) {
+    console.error("could not send the code email", error);
+    await codeRepository.discard(user.id, purpose); // so a resend is allowed straight away
+    return { ok: false, retryAfterSec: 0, sendFailed: true };
+  }
   return { ok: true };
 }
 
@@ -183,6 +189,7 @@ export async function resendVerificationCode(user: { id: string; email: string; 
   if (!limited.ok) return fail("You have requested several codes. Please try again later.", { retryAfterSec: limited.retryAfterSec });
   try {
     const result = await issueCode(user, "EMAIL_VERIFY");
+    if (!result.ok && result.sendFailed) return fail("We could not send the email. Check the address and try again in a moment.");
     if (!result.ok) return fail(`Please wait ${result.retryAfterSec}s before requesting another code.`, { retryAfterSec: result.retryAfterSec });
     return { ok: true, cooldownSec: RESEND_COOLDOWN_SEC };
   } catch (error) {

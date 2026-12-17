@@ -1,4 +1,6 @@
+import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { env } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dev outbox" };
@@ -8,6 +10,7 @@ export const metadata = { title: "Dev outbox" };
  * provider "sent", including verification and reset codes. Nothing here left your machine.
  */
 export default async function Page() {
+  if (env().EMAIL_PROVIDER !== "simulated") notFound(); // real email is on: there is no outbox
   const emails = await db.outboxEmail.findMany({ orderBy: { createdAt: "desc" }, take: 50 });
   return (
     <main className="mx-auto max-w-3xl space-y-4 p-8">

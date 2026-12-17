@@ -1,7 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
-import type { Role } from "@/generated/prisma/enums";
+import type { BusinessType, PlanTier, Role, SubscriptionStatus } from "@/generated/prisma/enums";
+import { subscriptionState, type SubscriptionState } from "@/lib/subscription";
 import { getCurrentSession } from "./session";
 import type { TenantContext } from "./permissions";
 import { membershipRepository, type SessionUser } from "@/server/repositories/auth";
@@ -25,7 +26,12 @@ export async function requireVerifiedUser(): Promise<SessionUser> {
 export async function resolveHomePath(userId: string): Promise<string> {
   const memberships = await membershipRepository.listActiveForUser(userId);
   const first = memberships[0];
-  return first ? `/${first.business.slug}` : "/onboarding/business";
+  if (first) {
+    const base = `/${first.business.slug}`;
+    if (first.role !== "CASHIER") return base;
+    return `${base}/${first.business.businessType === "PRINTING_PRESS" ? "paper" : "pos"}`; // straight to their one screen
+  }
+  return (await membershipRepository.isPlatformStaff(userId)) ? "/admin" : "/onboarding/business";
 }
 
 /** For /login, /sign-up and friends: signed-in people are sent where they belong. */
@@ -44,15 +50,18 @@ export type TenantBusiness = {
   timezone: string;
   brandName: string | null;
   onboardingDoneAt: Date | null;
+  businessType: BusinessType;
+  suspendedAt: Date | null;
+  subscription: { plan: PlanTier; status: SubscriptionStatus; currentPeriodEnd: Date } | null;
 };
 
-export type Tenant = { user: SessionUser; ctx: TenantContext; role: Role; business: TenantBusiness };
+export type Tenant = { user: SessionUser; ctx: TenantContext; role: Role; business: TenantBusiness; access: SubscriptionState };
 
 /**
  * Every page and action under /[businessSlug] starts here. Returns the verified user's active
  * membership for that business, or 404 (never 403, so slugs of other businesses are not revealed).
  */
-export const getTenant = cache(async (slug: string): Promise<Tenant> => {
+export const getTenantAnyState = cache(async (slug: string): Promise<Tenant> => {
   const user = await requireVerifiedUser();
   const membership = await membershipRepository.findActiveBySlug(user.id, slug);
   if (!membership) notFound();
@@ -62,5 +71,17 @@ export const getTenant = cache(async (slug: string): Promise<Tenant> => {
     role: membership.role,
     branchIds: membership.branches.length > 0 ? membership.branches.map((b) => b.branchId) : null,
   };
-  return { user, ctx, role: membership.role, business: membership.business };
+  const access = subscriptionState(membership.business.subscription?.currentPeriodEnd ?? null, membership.business.suspendedAt);
+  return { user, ctx, role: membership.role, business: membership.business, access };
 });
+
+/**
+ * The normal entry point. A business whose subscription has lapsed (or that was suspended) is sent
+ * to billing, which covers pages AND server actions. Only billing and customer service use
+ * getTenantAnyState.
+ */
+export async function getTenant(slug: string): Promise<Tenant> {
+  const tenant = await getTenantAnyState(slug);
+  if (tenant.access.locked) redirect(tenant.role === "OWNER" ? `/${slug}/billing` : `/${slug}/locked`);
+  return tenant;
+}

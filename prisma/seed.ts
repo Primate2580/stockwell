@@ -263,6 +263,7 @@ async function main() {
     },
   });
   const businessId = business.id;
+  await db.subscription.create({ data: { businessId, plan: "UNLIMITED", status: "ACTIVE", currentPeriodEnd: new Date(Date.now() + 365 * 86_400_000) } });
 
   const [vi, ikeja, abuja] = await Promise.all([
     db.branch.create({ data: { businessId, name: "Lagos Main Showroom", code: "LOS-VI", city: "Victoria Island", state: "Lagos", isHeadquarters: true } }),

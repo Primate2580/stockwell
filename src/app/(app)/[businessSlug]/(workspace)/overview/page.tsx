@@ -13,6 +13,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { businessSlug } = await params;
   const { branch } = await searchParams;
   const { ctx, business } = await getTenant(businessSlug);
+  if (business.businessType === "PRINTING_PRESS") redirect(`/${businessSlug}/paper`);
   if (!can(ctx, "dashboard.view")) redirect(`/${businessSlug}/${defaultSegment(ctx)}`);
 
   const data = await getDashboard(ctx, { currency: business.currency, timezone: business.timezone }, branch ?? null);

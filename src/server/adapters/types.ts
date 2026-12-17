@@ -36,9 +36,10 @@ export interface PaymentProvider {
 export type OutgoingEmail = {
   businessId?: string;
   to: string;
+  replyTo?: string;
   subject: string;
   body: string;
-  kind: "EMAIL_VERIFY" | "PASSWORD_RESET" | "STAFF_INVITE" | "RECEIPT" | "OTHER";
+  kind: "EMAIL_VERIFY" | "PASSWORD_RESET" | "STAFF_INVITE" | "RECEIPT" | "MESSAGE" | "SUPPORT" | "LOW_STOCK" | "OTHER";
 };
 
 export interface EmailProvider {

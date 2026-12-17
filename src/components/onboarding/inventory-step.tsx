@@ -14,6 +14,7 @@ import { useOnboardingReady, useOnboardingStore } from "@/stores/onboarding-stor
 import { inventoryStepSchema, type StarterProductInput } from "@/server/validation/onboarding";
 import { completeOnboardingAction } from "@/app/onboarding/actions";
 import { FormMessage } from "@/components/auth/auth-card";
+import { PaperStep } from "./paper-step";
 import { StepCard, StepFooter, StepSkeleton } from "./step-card";
 
 const MAX_ROWS = 50;
@@ -24,8 +25,10 @@ export function InventoryStep({ userId }: { userId: string }) {
   const ready = useOnboardingReady(userId);
   const complete = useOnboardingStore((s) => s.profile !== null && s.branch !== null);
   const router = useRouter();
+  const press = useOnboardingStore((s) => s.profile?.businessType === "PRINTING_PRESS");
   React.useEffect(() => { if (ready && !complete) router.replace("/onboarding/business"); }, [ready, complete, router]);
-  return ready && complete ? <InventoryForm /> : <StepSkeleton />;
+  if (!ready || !complete) return <StepSkeleton />;
+  return press ? <PaperStep /> : <InventoryForm />;
 }
 
 function InventoryForm() {
@@ -70,7 +73,7 @@ function InventoryForm() {
     if (result.ok) {
       setFinishing(true);
       useOnboardingStore.getState().clear();
-      router.replace(`/${result.slug}/get-started`);
+      window.location.replace(`/${result.slug}/get-started`); // full load: a client redirect would lose the race with the wizard guard
       return;
     }
     const productErrors = Object.fromEntries(Object.entries(result.fieldErrors ?? {}).filter(([k]) => k.startsWith("products.")));

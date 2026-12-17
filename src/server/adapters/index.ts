@@ -2,6 +2,7 @@ import "server-only";
 import { env } from "@/lib/env";
 import { LocalStorageProvider } from "./local-storage";
 import { SimulatedEmailProvider } from "./simulated-email";
+import { ResendEmailProvider, SmtpEmailProvider } from "./mail-providers";
 import { SimulatedPaymentProvider } from "./simulated-payment";
 import type { EmailProvider, PaymentProvider, StorageProvider } from "./types";
 
@@ -20,6 +21,10 @@ export function getEmailProvider(): EmailProvider {
   switch (env().EMAIL_PROVIDER) {
     case "simulated":
       return new SimulatedEmailProvider();
+    case "smtp":
+      return new SmtpEmailProvider();
+    case "resend":
+      return new ResendEmailProvider();
   }
 }
 

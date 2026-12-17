@@ -72,8 +72,8 @@ export async function getTerminal(ctx: TenantContext, userName: string, requeste
     tax: { name: biz.taxName, rate: Number(biz.taxRate), inclusive: biz.taxInclusive },
     simulatedPayments: getPaymentProvider().key === "simulated",
     canRefund: can(ctx, "pos.refund"),
-    canSearchCustomers: can(ctx, "customers.view"),
-    canAddCustomers: can(ctx, "customers.manage"),
+    canSearchCustomers: can(ctx, "pos.customers"),
+    canAddCustomers: can(ctx, "pos.customers"),
     maxCashierDiscountPct: ctx.role === "CASHIER" ? CASHIER_MAX_DISCOUNT_PCT : null,
   };
 }
@@ -83,7 +83,7 @@ export async function getTerminal(ctx: TenantContext, userName: string, requeste
 export type CustomerHit = { id: string; name: string; phone: string | null; city: string | null };
 
 export async function findCustomers(ctx: TenantContext, q: string): Promise<CustomerHit[]> {
-  assertCan(ctx, "customers.view");
+  assertCan(ctx, "pos.customers");
   const text = q.trim();
   if (text.length < 2 || text.length > 60) return [];
   return repo.searchCustomers(ctx.businessId, text);
@@ -91,7 +91,7 @@ export async function findCustomers(ctx: TenantContext, q: string): Promise<Cust
 
 export async function addCustomer(ctx: TenantContext, input: unknown): Promise<ActionResult<{ customer: CustomerHit }>> {
   return run<{ customer: CustomerHit }>(async () => {
-    assertCan(ctx, "customers.manage");
+    assertCan(ctx, "pos.customers");
     const parsed = newCustomerSchema.safeParse(input);
     if (!parsed.success) return fail("Please check the highlighted fields.", { fieldErrors: zodFieldErrors(parsed.error) });
     return { ok: true as const, customer: await repo.createCustomer(ctx.businessId, parsed.data) };
@@ -231,7 +231,7 @@ export async function chargeSale(ctx: TenantContext, input: unknown): Promise<Ac
 export type HistoryRow = { id: string; receiptNumber: string; status: OrderStatus; total: Minor; at: string; customer: string; items: number; branch: string };
 
 export async function getHistory(ctx: TenantContext, branchId: string, query: HistoryQuery): Promise<{ rows: HistoryRow[]; total: number }> {
-  assertCan(ctx, "orders.view");
+  assertCan(ctx, "pos.history");
   const branchIds = branchId && (!ctx.branchIds || ctx.branchIds.includes(branchId)) ? [branchId] : ctx.branchIds;
   const { rows, total } = await repo.listOrders({ businessId: ctx.businessId, branchIds, q: query.q, status: query.status, page: query.page });
   return { rows: rows.map((r) => ({ id: r.id, receiptNumber: r.receiptNumber, status: r.status, total: minor(r.total), at: r.createdAt.toISOString(), customer: r.customer, items: r.items, branch: r.branch })), total };
@@ -247,7 +247,7 @@ export type OrderView = {
 
 export async function getOrderView(ctx: TenantContext, orderId: string): Promise<ActionResult<{ view: OrderView }>> {
   return run<{ view: OrderView }>(async () => {
-    if (!can(ctx, "orders.view") && !can(ctx, "pos.sell")) throw new AccessError("orders.view");
+    if (!can(ctx, "pos.history") && !can(ctx, "pos.sell")) throw new AccessError("pos.history");
     const { order, receipt } = await buildReceipt(ctx, orderId);
     const refunded = new Map<string, number>();
     for (const r of order.refunds) for (const i of r.items) refunded.set(i.orderItemId, (refunded.get(i.orderItemId) ?? 0) + i.quantity);
@@ -277,7 +277,7 @@ export async function refundSale(ctx: TenantContext, input: unknown): Promise<Ac
 
 export async function emailReceipt(ctx: TenantContext, input: unknown): Promise<ActionResult<{ simulated: boolean }>> {
   return run<{ simulated: boolean }>(async () => {
-    if (!can(ctx, "pos.sell") && !can(ctx, "orders.view")) throw new AccessError("pos.sell");
+    if (!can(ctx, "pos.sell") && !can(ctx, "pos.history")) throw new AccessError("pos.sell");
     const parsed = emailReceiptSchema.safeParse(input);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Enter a valid email address.");
     const { receipt: r } = await buildReceipt(ctx, parsed.data.orderId);

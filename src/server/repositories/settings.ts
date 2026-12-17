@@ -20,7 +20,7 @@ export const updateBusiness = (businessId: string, userId: string, d: BusinessSe
     }
     await tx.business.update({
       where: { id: businessId },
-      data: { name: d.name, brandName: d.brandName || null, registrationNumber: d.registrationNumber || null, businessType: d.businessType, country: d.country, currency: d.currency, timezone: d.timezone },
+      data: { name: d.name, brandName: d.brandName || null, registrationNumber: d.registrationNumber || null, country: d.country, currency: d.currency, timezone: d.timezone },
       select: { id: true },
     });
     await tx.auditLog.create({ data: { businessId, actorId: userId, action: "settings.business_updated", entityType: "Business", entityId: businessId } });

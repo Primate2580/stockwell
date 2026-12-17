@@ -21,7 +21,7 @@ export function ReceiptActions({ receipt, slug, defaultEmail }: { receipt: Recei
     setState(null);
     const r = await emailReceiptAction(slug, { orderId: receipt.orderId, to: email });
     setBusy(false);
-    setState(r.ok ? { tone: "success", text: r.simulated ? "Receipt saved to the simulated outbox. No email was actually sent." : "Receipt emailed." } : { tone: "danger", text: r.message ?? "Could not send the receipt." });
+    setState(r.ok ? { tone: "success", text: r.simulated ? "Email is switched off on this server, so the receipt was not sent." : "Receipt emailed." } : { tone: "danger", text: r.message ?? "Could not send the receipt." });
   };
 
   return (

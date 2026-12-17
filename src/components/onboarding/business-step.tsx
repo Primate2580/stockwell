@@ -2,7 +2,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Controller } from "react-hook-form";
-import { ArrowRight, Briefcase, Store, Truck, Utensils, type LucideIcon } from "lucide-react";
+import { ArrowRight, Briefcase, Store, Printer, Truck, Utensils, type LucideIcon } from "lucide-react";
 import type { BusinessType } from "@/generated/prisma/enums";
 import { businessTypeInfo } from "@/config/business-types";
 import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, countries, countryByCode, currencies } from "@/config/locale";
@@ -16,7 +16,7 @@ import { useOnboardingReady, useOnboardingStore } from "@/stores/onboarding-stor
 import { businessProfileSchema, businessTypes } from "@/server/validation/onboarding";
 import { StepCard, StepFooter, StepSkeleton } from "./step-card";
 
-const icons: Partial<Record<BusinessType, LucideIcon>> = { RETAIL: Store, FOOD_HOSPITALITY: Utensils, WHOLESALE: Truck, SERVICES: Briefcase };
+const icons: Partial<Record<BusinessType, LucideIcon>> = { RETAIL: Store, FOOD_HOSPITALITY: Utensils, WHOLESALE: Truck, SERVICES: Briefcase, PRINTING_PRESS: Printer };
 
 export function BusinessStep({ userId }: { userId: string }) {
   const ready = useOnboardingReady(userId);

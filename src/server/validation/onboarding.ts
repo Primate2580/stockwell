@@ -2,7 +2,7 @@ import { z } from "zod";
 import { countryCodes, currencyCodes } from "@/config/locale";
 import { moneyString } from "./common";
 
-export const businessTypes = ["RETAIL", "FOOD_HOSPITALITY", "WHOLESALE", "SERVICES"] as const;
+export const businessTypes = ["RETAIL", "FOOD_HOSPITALITY", "WHOLESALE", "SERVICES", "PRINTING_PRESS"] as const;
 export type OnboardingBusinessType = (typeof businessTypes)[number];
 
 /** Roles that can be offered at invite time. OWNER is never invited. */
@@ -73,6 +73,28 @@ export const productsSchema = z.array(starterProductSchema).max(50, "Add up to 5
   });
 });
 
+const wholeNumber = z.string().trim().regex(/^\d{0,6}$/, "Whole number");
+
+export const starterPaperSchema = z
+  .object({ gsm: z.string().trim(), size: z.string().trim().max(30, "That is too long"), reams: wholeNumber, lowAt: wholeNumber })
+  .superRefine((row, ctx) => {
+    if (!row.gsm && !row.reams) return; // blank rows are ignored
+    if (!/^\d{2,4}$/.test(row.gsm) || Number(row.gsm) < 20 || Number(row.gsm) > 1000) ctx.addIssue({ code: "custom", path: ["gsm"], message: "20 to 1000" });
+    if (!row.size) ctx.addIssue({ code: "custom", path: ["size"], message: "Enter a size" });
+  });
+export type StarterPaperInput = z.infer<typeof starterPaperSchema>;
+
+export const papersSchema = z.array(starterPaperSchema).max(30).superRefine((rows, ctx) => {
+  const seen = new Set<string>();
+  rows.forEach((row, i) => {
+    if (!row.gsm) return;
+    const key = `${Number(row.gsm)}|${row.size.toLowerCase()}`;
+    if (seen.has(key)) ctx.addIssue({ code: "custom", path: [i, "gsm"], message: "Already listed" });
+    seen.add(key);
+  });
+});
+export const paperStepSchema = z.object({ papers: papersSchema });
+
 /** Step 2 of the wizard: the first branch plus optional invitations. */
 export const branchStepSchema = z.object({ branch: branchSchema, invites: invitesSchema });
 
@@ -84,6 +106,7 @@ export const onboardingSchema = z.object({
   branch: branchSchema,
   invites: invitesSchema,
   products: productsSchema,
+  papers: papersSchema.default([]),
 });
 export type OnboardingInput = z.infer<typeof onboardingSchema>;
 

@@ -22,6 +22,7 @@ enum BusinessType {
   WHOLESALE
   SERVICES
   MARKETPLACE
+  PRINTING_PRESS
 }
 
 enum Role {
@@ -126,6 +127,46 @@ enum OnboardingTaskKey {
   TEST_PAYMENT
 }
 
+enum PlatformRole {
+  ADMIN
+  SUPPORT
+}
+
+enum PlanTier {
+  SINGLE
+  GROWTH
+  UNLIMITED
+}
+
+enum BillingInterval {
+  MONTHLY
+  YEARLY
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+}
+
+enum BillingPaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+enum TicketStatus {
+  OPEN
+  ANSWERED
+  CLOSED
+}
+
+enum PaperMovementType {
+  OPENING
+  SUPPLY
+  USAGE
+  COUNT
+}
+
 // ───────────────────────── Identity & access ─────────────────────────
 
 model User {
@@ -137,6 +178,8 @@ model User {
   phone           String?
   emailVerifiedAt DateTime? @db.Timestamptz(3)
   lastLoginAt     DateTime? @db.Timestamptz(3)
+  // Staff of the company that sells the software. Null for every customer.
+  platformRole    PlatformRole?
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
 
@@ -199,6 +242,7 @@ model Business {
   logoUrl            String?
   receiptFooter      String?
   onboardingDoneAt   DateTime?    @db.Timestamptz(3)
+  suspendedAt        DateTime?    @db.Timestamptz(3)
   createdAt          DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime     @updatedAt @db.Timestamptz(3)
 
@@ -226,6 +270,10 @@ model Business {
   auditLogs          AuditLog[]
   notifications      Notification[]
   outboxEmails       OutboxEmail[]
+  subscription       Subscription?
+  billingPayments    BillingPayment[]
+  supportTickets     SupportTicket[]
+  paperStocks        PaperStock[]
 
   @@map("businesses")
 }
@@ -303,6 +351,7 @@ model Branch {
   business         Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
   memberBranches   MembershipBranch[]
   stockLevels      StockLevel[]
+  paperStocks      PaperStock[]
   stockMovements   StockMovement[]
   transfersFrom    StockTransfer[]    @relation("TransferFrom")
   transfersTo      StockTransfer[]    @relation("TransferTo")
@@ -851,4 +900,122 @@ model ContactRequest {
   @@index([ipAddress, createdAt])
   @@index([createdAt])
   @@map("contact_requests")
+}
+
+// ───────────────────────── Subscriptions (what the business pays us) ─────────────────────────
+
+model Subscription {
+  id               String             @id @default(cuid())
+  businessId       String             @unique
+  plan             PlanTier           @default(GROWTH)
+  status           SubscriptionStatus @default(TRIAL)
+  currentPeriodEnd DateTime           @db.Timestamptz(3)
+  createdAt        DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
+
+model BillingPayment {
+  id          String               @id @default(cuid())
+  businessId  String
+  reference   String               @unique
+  plan        PlanTier
+  interval    BillingInterval
+  amount      Decimal              @db.Decimal(14, 2)
+  currency    String               @default("NGN") @db.VarChar(3)
+  status      BillingPaymentStatus @default(PENDING)
+  provider    String
+  isSimulated Boolean              @default(false)
+  createdById String
+  createdAt   DateTime             @default(now()) @db.Timestamptz(3)
+  paidAt      DateTime?            @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, createdAt])
+  @@index([status, paidAt])
+  @@map("billing_payments")
+}
+
+// ───────────────────────── Customer service ─────────────────────────
+
+model SupportTicket {
+  id          String       @id @default(cuid())
+  businessId  String
+  createdById String
+  subject     String
+  status      TicketStatus @default(OPEN)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
+
+  business Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  messages SupportMessage[]
+
+  @@unique([id, businessId])
+  @@index([businessId, updatedAt])
+  @@index([status, updatedAt])
+  @@map("support_tickets")
+}
+
+model SupportMessage {
+  id           String   @id @default(cuid())
+  ticketId     String
+  businessId   String
+  authorId     String
+  authorName   String
+  fromPlatform Boolean  @default(false)
+  body         String
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  ticket SupportTicket @relation(fields: [ticketId, businessId], references: [id, businessId], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@map("support_messages")
+}
+
+// ───────────────────────── Printing press: paper stock ─────────────────────────
+
+model PaperStock {
+  id            String   @id @default(cuid())
+  businessId    String
+  branchId      String
+  gsm           Int
+  size          String
+  // Optional paper type, e.g. "Bond" or "Art card". Empty string when not used.
+  label         String   @default("")
+  sheetsPerReam Int      @default(500)
+  reams         Int      @default(0)
+  lowAt         Int      @default(10)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  business  Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branch    Branch          @relation(fields: [branchId, businessId], references: [id, businessId], onDelete: Cascade)
+  movements PaperMovement[]
+
+  @@unique([businessId, branchId, gsm, size, label])
+  @@unique([id, businessId])
+  @@map("paper_stocks")
+}
+
+// Append-only history of every change to a paper count.
+model PaperMovement {
+  id          String            @id @default(cuid())
+  businessId  String
+  paperId     String
+  type        PaperMovementType
+  delta       Int
+  after       Int
+  note        String?
+  createdById String
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+
+  paper PaperStock @relation(fields: [paperId, businessId], references: [id, businessId], onDelete: Cascade)
+
+  @@index([businessId, createdAt])
+  @@map("paper_movements")
 }

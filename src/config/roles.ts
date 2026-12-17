@@ -5,6 +5,6 @@ export const roleLabels: Record<Role, string> = {
   OWNER: "Owner",
   ADMIN: "Administrator",
   MANAGER: "Store Manager",
-  CASHIER: "Cashier",
+  CASHIER: "Cashier / Sales Rep",
   FINANCE: "Finance Controller",
 };
